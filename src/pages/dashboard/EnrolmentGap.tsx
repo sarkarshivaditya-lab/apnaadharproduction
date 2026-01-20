@@ -213,11 +213,11 @@ export default function EnrolmentGap() {
         <Card className="border-border">
           <CardHeader>
             <CardTitle className="text-base font-semibold">
-              {geographyScope === "state" ? "India Map - State Gap Scores" : "Gap Score Distribution"}
+              {geographyScope === "state" ? "State-wise Gap Intensity Overview (Symbolic Representation)" : "Gap Score Distribution"}
             </CardTitle>
             <p className="text-xs text-muted-foreground mt-1">
               {geographyScope === "state" 
-                ? "Heatmap visualization of state-level enrollment gaps" 
+                ? "Illustrative heatmap showing relative enrolment gap intensity across states for comparative analysis." 
                 : "Bar chart showing district-level gaps"}
             </p>
           </CardHeader>
@@ -254,6 +254,9 @@ export default function EnrolmentGap() {
                     <span className="text-muted-foreground">High ({'>'}70)</span>
                   </div>
                 </div>
+                <p className="text-xs text-muted-foreground mt-3 italic text-center">
+                  Map is indicative and not to geographic scale.
+                </p>
               </>
             ) : (
               <div className="space-y-3 max-h-96 overflow-y-auto">
