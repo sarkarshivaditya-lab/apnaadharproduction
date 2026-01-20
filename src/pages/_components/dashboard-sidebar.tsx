@@ -20,7 +20,7 @@ export function DashboardSidebar() {
   const location = useLocation();
 
   return (
-    <aside className="fixed left-0 top-0 h-screen w-64 bg-sidebar border-r border-sidebar-border">
+    <aside className="fixed left-0 top-0 h-screen w-64 bg-sidebar border-r border-sidebar-border flex flex-col">
       <div className="h-16 border-b border-sidebar-border flex items-center px-6">
         <div>
           <h1 className="text-lg font-semibold text-sidebar-foreground tracking-tight">
@@ -32,7 +32,7 @@ export function DashboardSidebar() {
         </div>
       </div>
       
-      <nav className="px-3 py-4">
+      <nav className="px-3 py-4 flex-1">
         <div className="space-y-1">
           {navigation.map((item) => {
             const Icon = item.icon;
@@ -56,6 +56,12 @@ export function DashboardSidebar() {
           })}
         </div>
       </nav>
+      
+      <div className="px-4 py-4 border-t border-sidebar-border">
+        <p className="text-xs text-sidebar-foreground/50 leading-relaxed">
+          Transforming anonymised Aadhaar data into actionable intelligence for UIDAI through analytics, prediction, and anomaly detection.
+        </p>
+      </div>
     </aside>
   );
 }
