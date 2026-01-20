@@ -1,6 +1,8 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table.tsx";
 import { AlertTriangle, AlertCircle, CheckCircle } from "lucide-react";
+import { InsightPanel } from "@/components/ui/insight-panel.tsx";
+import { ComplianceFooter } from "@/components/ui/compliance-footer.tsx";
 
 const riskRegions = [
   {
@@ -132,6 +134,10 @@ export default function RiskScoring() {
           Composite risk assessment combining gap analysis, anomalies, and efficiency metrics
         </p>
       </div>
+
+      <InsightPanel>
+        Composite risk prioritizes regions where multiple stress signals converge, enabling focused intervention.
+      </InsightPanel>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
         <Card className="border-border border-l-4 border-l-destructive">
@@ -285,6 +291,8 @@ export default function RiskScoring() {
           </Table>
         </CardContent>
       </Card>
+
+      <ComplianceFooter />
     </div>
   );
 }

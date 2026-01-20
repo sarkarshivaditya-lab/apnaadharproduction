@@ -3,6 +3,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useFilters } from "../_components/filter-context.tsx";
 import { calculateGapScore, classifyGapSeverity } from "@/lib/analytics.ts";
 import { useMemo } from "react";
+import { InsightPanel } from "@/components/ui/insight-panel.tsx";
+import { ComplianceFooter } from "@/components/ui/compliance-footer.tsx";
 
 // Mock data structure representing enrollment data
 interface EnrolmentRecord {
@@ -158,6 +160,10 @@ export default function EnrolmentGap() {
           Granularity: {timeGranularity.charAt(0).toUpperCase() + timeGranularity.slice(1)}
         </p>
       </div>
+
+      <InsightPanel>
+        Regions with high gap scores indicate enrolment penetration significantly below state benchmarks and may require targeted outreach or infrastructure support.
+      </InsightPanel>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
         <Card className="border-border">
@@ -405,6 +411,8 @@ export default function EnrolmentGap() {
           </Table>
         </CardContent>
       </Card>
+
+      <ComplianceFooter />
     </div>
   );
 }

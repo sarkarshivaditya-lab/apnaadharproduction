@@ -1,8 +1,9 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx";
-import { Users, FileCheck, AlertTriangle, TrendingUp, Shield } from "lucide-react";
+import { Users, FileCheck, AlertTriangle, TrendingUp, Shield, Target, BarChart3, Activity } from "lucide-react";
 import { Authenticated, Unauthenticated, AuthLoading } from "convex/react";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
 import { SignInButton } from "@/components/ui/signin.tsx";
+import { Link } from "react-router-dom";
 
 const metrics = [
   {
@@ -35,16 +36,84 @@ const metrics = [
   },
 ];
 
+const modules = [
+  {
+    title: "Enrolment Gap Analysis",
+    description: "Identify regions with low enrolment penetration requiring targeted outreach",
+    icon: Target,
+    path: "/dashboard/enrolment-gap",
+    color: "text-chart-1",
+  },
+  {
+    title: "Anomaly Detection",
+    description: "Monitor update activity spikes and drops indicating operational issues",
+    icon: Activity,
+    path: "/dashboard/anomaly-detection",
+    color: "text-chart-5",
+  },
+  {
+    title: "Centre Efficiency",
+    description: "Optimize resource allocation across overloaded and underutilized centres",
+    icon: BarChart3,
+    path: "/dashboard/centre-efficiency",
+    color: "text-chart-2",
+  },
+  {
+    title: "Predictive Analytics",
+    description: "Forecast future demand to enable proactive staffing and planning",
+    icon: TrendingUp,
+    path: "/dashboard/predictive",
+    color: "text-chart-3",
+  },
+  {
+    title: "Risk Scoring",
+    description: "Prioritize regions with converging stress signals for focused intervention",
+    icon: AlertTriangle,
+    path: "/dashboard/risk-scoring",
+    color: "text-destructive",
+  },
+];
+
 function OverviewContent() {
   return (
     <div>
-      <div className="mb-6">
+      <div className="mb-8">
         <h1 className="text-2xl font-semibold text-foreground tracking-tight">
-          Dashboard Overview
+          Aadhaar Insight Platform
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Real-time analytics and system performance metrics
+          Unified intelligence layer for UIDAI decision-making · Data → Analytics → Intelligence → Decisions
         </p>
+      </div>
+
+      <div className="p-6 mb-8 bg-primary/5 border border-primary/20 rounded-sm">
+        <div className="flex items-start gap-4">
+          <div className="p-3 bg-primary/10 rounded-sm">
+            <Shield className="h-6 w-6 text-primary" />
+          </div>
+          <div className="flex-1">
+            <h2 className="text-base font-semibold text-foreground mb-2">System Architecture</h2>
+            <p className="text-sm text-muted-foreground leading-relaxed mb-3">
+              This platform transforms large-scale Aadhaar datasets into actionable intelligence through five integrated analytics modules:
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
+              {modules.map((module) => {
+                const Icon = module.icon;
+                return (
+                  <Link
+                    key={module.title}
+                    to={module.path}
+                    className="p-3 bg-card hover:bg-muted/50 border border-border rounded-sm transition-colors"
+                  >
+                    <Icon className={`h-5 w-5 ${module.color} mb-2`} />
+                    <div className="text-xs font-semibold text-foreground mb-1">{module.title}</div>
+                    <p className="text-xs text-muted-foreground leading-relaxed">{module.description}</p>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
@@ -150,6 +219,15 @@ function OverviewContent() {
             </div>
           </CardContent>
         </Card>
+      </div>
+
+      <div className="mt-8 pt-6 border-t border-border">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Shield className="h-3.5 w-3.5" />
+          <span>
+            All analytics are performed on anonymised, aggregated data with no individual-level inference.
+          </span>
+        </div>
       </div>
     </div>
   );

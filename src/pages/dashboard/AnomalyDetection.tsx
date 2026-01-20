@@ -2,6 +2,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.t
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip, Legend } from "recharts";
 import { TrendingUp, TrendingDown } from "lucide-react";
 import { useFilters } from "../_components/filter-context.tsx";
+import { InsightPanel } from "@/components/ui/insight-panel.tsx";
+import { ComplianceFooter } from "@/components/ui/compliance-footer.tsx";
 
 const timeSeriesData = [
   { date: "Jan 1", updates: 125000, baseline: 120000 },
@@ -68,6 +70,10 @@ export default function AnomalyDetection() {
           Sudden spikes and drops in Aadhaar update activity
         </p>
       </div>
+
+      <InsightPanel>
+        Sudden spikes or drops may indicate operational disruptions, backlog clearance drives, or data reporting issues requiring verification.
+      </InsightPanel>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
         <Card className="border-border">
@@ -223,6 +229,8 @@ export default function AnomalyDetection() {
           </div>
         </CardContent>
       </Card>
+
+      <ComplianceFooter />
     </div>
   );
 }

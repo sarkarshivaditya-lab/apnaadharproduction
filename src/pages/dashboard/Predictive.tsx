@@ -1,5 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip, Legend, Area, ComposedChart } from "recharts";
+import { InsightPanel } from "@/components/ui/insight-panel.tsx";
+import { ComplianceFooter } from "@/components/ui/compliance-footer.tsx";
 
 const forecastData = [
   { month: "Jan", actual: 4200000, predicted: null, lower: null, upper: null },
@@ -42,6 +44,10 @@ export default function Predictive() {
           Forecasted enrollment and update demand with confidence intervals
         </p>
       </div>
+
+      <InsightPanel>
+        Forecasts highlight upcoming demand pressure to support proactive staffing and resource planning.
+      </InsightPanel>
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 mb-6">
         <Card className="border-border">
@@ -212,6 +218,8 @@ export default function Predictive() {
           </ResponsiveContainer>
         </CardContent>
       </Card>
+
+      <ComplianceFooter />
     </div>
   );
 }

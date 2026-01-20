@@ -1,6 +1,8 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip, Legend, Cell } from "recharts";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table.tsx";
+import { InsightPanel } from "@/components/ui/insight-panel.tsx";
+import { ComplianceFooter } from "@/components/ui/compliance-footer.tsx";
 
 const centreData = [
   { name: "Centre A", workload: 145, capacity: 100, status: "Overloaded", performanceIndex: 72 },
@@ -97,6 +99,10 @@ export default function CentreEfficiency() {
           Workload distribution and performance metrics across enrollment centres
         </p>
       </div>
+
+      <InsightPanel>
+        Overloaded centres risk service delays, while underutilized centres indicate inefficient capacity allocation.
+      </InsightPanel>
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 mb-6">
         <Card className="border-border">
@@ -242,6 +248,8 @@ export default function CentreEfficiency() {
           </Table>
         </CardContent>
       </Card>
+
+      <ComplianceFooter />
     </div>
   );
 }
