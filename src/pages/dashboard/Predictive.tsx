@@ -12,46 +12,38 @@ import {
 import { InsightPanel } from "@/components/ui/insight-panel.tsx";
 import { ComplianceFooter } from "@/components/ui/compliance-footer.tsx";
 
-/**
- * IMPORTANT:
- * Historical and forecast data are rendered as TWO CONTINUOUS SERIES.
- * This avoids Recharts null-fragment rendering bugs and guarantees stability.
- */
-
-const historicalData = [
-  { month: "Jan", value: 4200000 },
-  { month: "Feb", value: 4350000 },
-  { month: "Mar", value: 4280000 },
-  { month: "Apr", value: 4450000 },
-  { month: "May", value: 4380000 },
-  { month: "Jun", value: 4520000 },
+/*
+  Unified dataset for Historical vs Projected enrolments.
+  This avoids Recharts axis fragmentation and empty chart regions.
+*/
+const enrolmentSeries = [
+  { month: "Jan", historical: 4200000, projected: null },
+  { month: "Feb", historical: 4350000, projected: null },
+  { month: "Mar", historical: 4280000, projected: null },
+  { month: "Apr", historical: 4450000, projected: null },
+  { month: "May", historical: 4380000, projected: null },
+  { month: "Jun", historical: 4520000, projected: null },
+  { month: "Jul", historical: null, projected: 4650000 },
+  { month: "Aug", historical: null, projected: 4720000 },
+  { month: "Sep", historical: null, projected: 4580000 },
+  { month: "Oct", historical: null, projected: 4810000 },
+  { month: "Nov", historical: null, projected: 4890000 },
+  { month: "Dec", historical: null, projected: 5050000 },
 ];
 
-const forecastData = [
-  { month: "Jul", value: 4650000 },
-  { month: "Aug", value: 4720000 },
-  { month: "Sep", value: 4580000 },
-  { month: "Oct", value: 4810000 },
-  { month: "Nov", value: 4890000 },
-  { month: "Dec", value: 5050000 },
-];
-
-const updateHistorical = [
-  { month: "Jan", value: 12500000 },
-  { month: "Feb", value: 12800000 },
-  { month: "Mar", value: 13100000 },
-  { month: "Apr", value: 12900000 },
-  { month: "May", value: 13300000 },
-  { month: "Jun", value: 13600000 },
-];
-
-const updateForecast = [
-  { month: "Jul", value: 13850000 },
-  { month: "Aug", value: 14100000 },
-  { month: "Sep", value: 13900000 },
-  { month: "Oct", value: 14350000 },
-  { month: "Nov", value: 14600000 },
-  { month: "Dec", value: 14900000 },
+const updateSeries = [
+  { month: "Jan", historical: 12500000, projected: null },
+  { month: "Feb", historical: 12800000, projected: null },
+  { month: "Mar", historical: 13100000, projected: null },
+  { month: "Apr", historical: 12900000, projected: null },
+  { month: "May", historical: 13300000, projected: null },
+  { month: "Jun", historical: 13600000, projected: null },
+  { month: "Jul", historical: null, projected: 13850000 },
+  { month: "Aug", historical: null, projected: 14100000 },
+  { month: "Sep", historical: null, projected: 13900000 },
+  { month: "Oct", historical: null, projected: 14350000 },
+  { month: "Nov", historical: null, projected: 14600000 },
+  { month: "Dec", historical: null, projected: 14900000 },
 ];
 
 export default function Predictive() {
@@ -135,9 +127,9 @@ export default function Predictive() {
         </CardHeader>
         <CardContent>
           <ResponsiveContainer width="100%" height={350}>
-            <LineChart>
+            <LineChart data={enrolmentSeries}>
               <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="month" type="category" />
+              <XAxis dataKey="month" />
               <YAxis
                 tickFormatter={(v) => `${(v / 1_000_000).toFixed(1)}M`}
                 domain={["auto", "auto"]}
@@ -146,23 +138,25 @@ export default function Predictive() {
               <Legend />
 
               <Line
-                data={historicalData}
-                dataKey="value"
+                type="monotone"
+                dataKey="historical"
                 name="Historical Enrolments"
                 stroke="#0f172a"
                 strokeWidth={2}
                 dot={false}
+                connectNulls={false}
                 isAnimationActive={false}
               />
 
               <Line
-                data={forecastData}
-                dataKey="value"
+                type="monotone"
+                dataKey="projected"
                 name="Projected Enrolments"
                 stroke="#64748b"
                 strokeDasharray="5 5"
                 strokeWidth={2}
                 dot={false}
+                connectNulls={false}
                 isAnimationActive={false}
               />
             </LineChart>
@@ -176,14 +170,14 @@ export default function Predictive() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Update Demand Forecastiskorecast</CardTitle>
+          <CardTitle>Update Demand Forecast</CardTitle>
           <p className="text-xs text-muted-foreground mt-1">
             Predicted Aadhaar update requests for upcoming months
           </p>
         </CardHeader>
         <CardContent>
           <ResponsiveContainer width="100%" height={300}>
-            <LineChart>
+            <LineChart data={updateSeries}>
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis dataKey="month" />
               <YAxis
@@ -194,23 +188,25 @@ export default function Predictive() {
               <Legend />
 
               <Line
-                data={updateHistorical}
-                dataKey="value"
+                type="monotone"
+                dataKey="historical"
                 name="Historical Updates"
                 stroke="#2563eb"
                 strokeWidth={2}
                 dot={false}
+                connectNulls={false}
                 isAnimationActive={false}
               />
 
               <Line
-                data={updateForecast}
-                dataKey="value"
+                type="monotone"
+                dataKey="projected"
                 name="Projected Updates"
                 stroke="#64748b"
                 strokeDasharray="5 5"
                 strokeWidth={2}
                 dot={false}
+                connectNulls={false}
                 isAnimationActive={false}
               />
             </LineChart>
