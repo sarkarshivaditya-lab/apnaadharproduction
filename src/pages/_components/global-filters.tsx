@@ -1,14 +1,17 @@
 import { Label } from "@/components/ui/label.tsx";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select.tsx";
+import { useFilters } from "./filter-context.tsx";
 
 export function GlobalFilters() {
+  const { state, setState, district, setDistrict, period, setPeriod } = useFilters();
+
   return (
     <div className="flex items-end gap-6">
       <div className="space-y-2 min-w-48">
         <Label htmlFor="state" className="text-xs font-medium text-muted-foreground">
           State
         </Label>
-        <Select defaultValue="all">
+        <Select value={state} onValueChange={setState}>
           <SelectTrigger id="state" className="rounded-sm">
             <SelectValue />
           </SelectTrigger>
@@ -32,7 +35,7 @@ export function GlobalFilters() {
         <Label htmlFor="district" className="text-xs font-medium text-muted-foreground">
           District
         </Label>
-        <Select defaultValue="all">
+        <Select value={district} onValueChange={setDistrict}>
           <SelectTrigger id="district" className="rounded-sm">
             <SelectValue />
           </SelectTrigger>
@@ -50,7 +53,7 @@ export function GlobalFilters() {
         <Label htmlFor="period" className="text-xs font-medium text-muted-foreground">
           Time Period
         </Label>
-        <Select defaultValue="last-30">
+        <Select value={period} onValueChange={setPeriod}>
           <SelectTrigger id="period" className="rounded-sm">
             <SelectValue />
           </SelectTrigger>

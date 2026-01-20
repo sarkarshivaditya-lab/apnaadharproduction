@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip, Legend, ReferenceLine } from "recharts";
-import { AlertTriangle, TrendingUp, TrendingDown } from "lucide-react";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip, Legend } from "recharts";
+import { TrendingUp, TrendingDown } from "lucide-react";
+import { useFilters } from "../_components/filter-context.tsx";
 
 const timeSeriesData = [
   { date: "Jan 1", updates: 125000, baseline: 120000 },
@@ -45,6 +46,18 @@ const alerts = [
 ];
 
 export default function AnomalyDetection() {
+  const { period } = useFilters();
+  
+  // Adjust anomaly count based on period
+  const anomalyMultiplier = period === "last-7" ? 0.3 : 
+                           period === "last-30" ? 1 :
+                           period === "last-90" ? 2.5 :
+                           period === "last-180" ? 4.8 : 7.2;
+  
+  const totalAnomalies = Math.floor(23 * anomalyMultiplier);
+  const spikes = Math.floor(15 * anomalyMultiplier);
+  const drops = Math.floor(8 * anomalyMultiplier);
+
   return (
     <div>
       <div className="mb-6">
@@ -60,12 +73,12 @@ export default function AnomalyDetection() {
         <Card className="border-border">
           <CardHeader>
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Anomalies Detected (30d)
+              Anomalies Detected ({period === "last-7" ? "7d" : period === "last-30" ? "30d" : period === "last-90" ? "90d" : period === "last-180" ? "180d" : "all"})
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-semibold text-foreground">23</div>
-            <p className="text-xs text-muted-foreground mt-1">15 spikes, 8 drops</p>
+            <div className="text-3xl font-semibold text-foreground">{totalAnomalies}</div>
+            <p className="text-xs text-muted-foreground mt-1">{spikes} spikes, {drops} drops</p>
           </CardContent>
         </Card>
 
