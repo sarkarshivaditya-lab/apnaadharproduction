@@ -2,10 +2,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.t
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table.tsx";
 import { useFilters } from "../_components/filter-context.tsx";
 import { calculateGapScore, classifyGapSeverity } from "@/lib/analytics.ts";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { InsightPanel } from "@/components/ui/insight-panel.tsx";
 import { ComplianceFooter } from "@/components/ui/compliance-footer.tsx";
-import { IndiaMap } from "@/components/ui/india-map.tsx";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Cell } from "recharts";
 
 // Mock data structure representing enrollment data
 interface EnrolmentRecord {
@@ -57,7 +57,6 @@ const mockEnrolmentData: EnrolmentRecord[] = [
 
 export default function EnrolmentGap() {
   const { state, geographyScope, period, timeGranularity } = useFilters();
-  const [hoveredState, setHoveredState] = useState<{ code: string; name: string; gapScore: number } | null>(null);
   
   // Calculate national enrollment rate (benchmark for state-level)
   const nationalEnrolmentRate = useMemo(() => {
@@ -213,33 +212,51 @@ export default function EnrolmentGap() {
         <Card className="border-border">
           <CardHeader>
             <CardTitle className="text-base font-semibold">
-              {geographyScope === "state" ? "State-wise Gap Intensity Overview (Symbolic Representation)" : "Gap Score Distribution"}
+              {geographyScope === "state" ? "State-wise Enrolment Gap Comparison" : "Gap Score Distribution"}
             </CardTitle>
             <p className="text-xs text-muted-foreground mt-1">
               {geographyScope === "state" 
-                ? "Illustrative heatmap showing relative enrolment gap intensity across states for comparative analysis." 
+                ? "Horizontal bar chart showing states with highest enrolment gaps for rapid prioritisation" 
                 : "Bar chart showing district-level gaps"}
             </p>
           </CardHeader>
           <CardContent>
             {geographyScope === "state" && processedData.type === "state" ? (
               <>
-                <IndiaMap
-                  stateData={processedData.data.map(item => ({
-                    code: item.code,
-                    name: item.name,
-                    gapScore: item.gapScore,
-                  }))}
-                  onStateHover={setHoveredState}
-                />
-                {hoveredState && (
-                  <div className="mt-3 p-3 bg-muted/50 rounded-sm border border-border">
-                    <div className="text-sm font-semibold text-foreground">{hoveredState.name}</div>
-                    <div className="text-xs text-muted-foreground mt-1">
-                      Gap Score: <span className="font-semibold text-foreground">{hoveredState.gapScore}</span>
-                    </div>
-                  </div>
-                )}
+                <ResponsiveContainer width="100%" height={400}>
+                  <BarChart 
+                    data={processedData.data.slice(0, 15)} 
+                    layout="vertical"
+                    margin={{ top: 5, right: 20, left: 10, bottom: 5 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
+                    <XAxis 
+                      type="number" 
+                      stroke="hsl(var(--muted-foreground))"
+                      tick={{ fontSize: 11 }}
+                      label={{ value: 'Gap Score (%)', position: 'insideBottom', offset: -5, style: { fontSize: 11 } }}
+                    />
+                    <YAxis 
+                      type="category"
+                      dataKey="name" 
+                      stroke="hsl(var(--muted-foreground))"
+                      tick={{ fontSize: 11 }}
+                      width={100}
+                    />
+                    <Bar dataKey="gapScore" radius={[0, 2, 2, 0]}>
+                      {processedData.data.slice(0, 15).map((entry, index) => (
+                        <Cell 
+                          key={`cell-${index}`} 
+                          fill={
+                            entry.gapScore >= 70 ? "hsl(var(--destructive))" :
+                            entry.gapScore >= 50 ? "hsl(var(--chart-5))" :
+                            "hsl(var(--chart-2))"
+                          }
+                        />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
                 <div className="mt-4 flex items-center justify-between text-xs">
                   <div className="flex items-center gap-2">
                     <div className="w-4 h-4 rounded-sm" style={{ backgroundColor: "hsl(var(--chart-2))" }} />
@@ -254,8 +271,8 @@ export default function EnrolmentGap() {
                     <span className="text-muted-foreground">High ({'>'}70)</span>
                   </div>
                 </div>
-                <p className="text-xs text-muted-foreground mt-3 italic text-center">
-                  Map is indicative and not to geographic scale.
+                <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
+                  This comparison highlights states with the highest enrolment gaps relative to benchmarks, enabling rapid prioritisation without reliance on geographic interpretation.
                 </p>
               </>
             ) : (
