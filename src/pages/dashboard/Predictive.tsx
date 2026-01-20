@@ -1,5 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip, Legend, Area, ComposedChart } from "recharts";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip, Legend } from "recharts";
 import { InsightPanel } from "@/components/ui/insight-panel.tsx";
 import { ComplianceFooter } from "@/components/ui/compliance-footer.tsx";
 
@@ -101,14 +101,14 @@ export default function Predictive() {
 
       <Card className="border-border mb-6">
         <CardHeader>
-          <CardTitle className="text-base font-semibold">Enrollment Forecast</CardTitle>
+          <CardTitle className="text-base font-semibold">Enrolment Forecast (Historical vs Projected)</CardTitle>
           <p className="text-xs text-muted-foreground mt-1">
-            Historical data (Jan-Jun) and predicted values (Jul-Dec) with confidence bands
+            Historical data (Jan-Jun) and projected values (Jul-Dec)
           </p>
         </CardHeader>
         <CardContent>
           <ResponsiveContainer width="100%" height={350}>
-            <ComposedChart data={forecastData}>
+            <LineChart data={forecastData}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
               <XAxis 
                 dataKey="month" 
@@ -130,47 +130,30 @@ export default function Predictive() {
                 formatter={(value: number) => value ? value.toLocaleString() : "N/A"}
               />
               <Legend />
-              <Area
-                type="monotone"
-                dataKey="upper"
-                stroke="hsl(var(--chart-2))"
-                strokeWidth={1}
-                strokeOpacity={0.3}
-                fill="hsl(var(--chart-2))"
-                fillOpacity={0.15}
-                name="Confidence Band (Upper)"
-              />
-              <Area
-                type="monotone"
-                dataKey="lower"
-                stroke="hsl(var(--chart-2))"
-                strokeWidth={1}
-                strokeOpacity={0.3}
-                fill="hsl(var(--background))"
-                fillOpacity={1}
-                name="Confidence Band (Lower)"
-              />
               <Line 
                 type="monotone" 
                 dataKey="actual" 
-                stroke="hsl(var(--primary))" 
-                strokeWidth={2.5}
+                stroke="hsl(var(--foreground))" 
+                strokeWidth={2}
                 name="Historical Data"
-                dot={{ r: 4, fill: "hsl(var(--primary))", strokeWidth: 0 }}
+                dot={false}
                 connectNulls={false}
               />
               <Line 
                 type="monotone" 
                 dataKey="predicted" 
-                stroke="hsl(var(--chart-2))" 
-                strokeWidth={2.5}
+                stroke="hsl(var(--muted-foreground))" 
+                strokeWidth={2}
                 strokeDasharray="5 5"
                 name="Forecast"
-                dot={{ r: 4, fill: "hsl(var(--chart-2))", strokeWidth: 0 }}
+                dot={false}
                 connectNulls={false}
               />
-            </ComposedChart>
+            </LineChart>
           </ResponsiveContainer>
+          <p className="text-xs text-muted-foreground mt-3 italic">
+            Forecast values are indicative projections; confidence bounds are available in the analytical model.
+          </p>
         </CardContent>
       </Card>
 
