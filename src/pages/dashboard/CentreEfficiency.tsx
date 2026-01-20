@@ -98,6 +98,11 @@ export default function CentreEfficiency() {
         <p className="text-sm text-muted-foreground mt-1">
           Workload distribution and performance metrics across enrollment centres
         </p>
+        <div className="mt-3 px-3 py-2 bg-muted/50 border border-border rounded-md">
+          <p className="text-xs text-muted-foreground italic">
+            <strong>Note:</strong> This module is model-ready and illustrative. The uploaded UIDAI dataset does not contain centre-level workload, capacity, or performance data.
+          </p>
+        </div>
       </div>
 
       <InsightPanel>

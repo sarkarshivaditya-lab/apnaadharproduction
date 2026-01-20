@@ -133,6 +133,11 @@ export default function RiskScoring() {
         <p className="text-sm text-muted-foreground mt-1">
           Composite risk assessment combining gap analysis, anomalies, and efficiency metrics
         </p>
+        <div className="mt-3 px-3 py-2 bg-muted/50 border border-border rounded-md">
+          <p className="text-xs text-muted-foreground italic">
+            <strong>Note:</strong> This module is model-ready and illustrative. Composite risk scoring requires multiple data dimensions (anomalies, centre efficiency, demand forecasts) not available in the current dataset.
+          </p>
+        </div>
       </div>
 
       <InsightPanel>

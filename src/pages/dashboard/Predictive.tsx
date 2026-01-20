@@ -56,6 +56,11 @@ export default function Predictive() {
         <p className="text-sm text-muted-foreground mt-1">
           Forecasted enrolment and update demand to support proactive planning
         </p>
+        <div className="mt-3 px-3 py-2 bg-muted/50 border border-border rounded-md">
+          <p className="text-xs text-muted-foreground italic">
+            <strong>Note:</strong> This module is model-ready and illustrative. The uploaded UIDAI dataset contains single-date enrolment data. Time-series forecasting requires historical data across multiple time periods.
+          </p>
+        </div>
       </div>
 
       <InsightPanel>

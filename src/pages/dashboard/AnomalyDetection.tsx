@@ -69,6 +69,11 @@ export default function AnomalyDetection() {
         <p className="text-sm text-muted-foreground mt-1">
           Sudden spikes and drops in Aadhaar update activity
         </p>
+        <div className="mt-3 px-3 py-2 bg-muted/50 border border-border rounded-md">
+          <p className="text-xs text-muted-foreground italic">
+            <strong>Note:</strong> This module is model-ready and illustrative. The uploaded UIDAI dataset contains enrolment data only. Update activity data is not available in the current dataset.
+          </p>
+        </div>
       </div>
 
       <InsightPanel>
