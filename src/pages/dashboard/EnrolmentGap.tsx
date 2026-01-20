@@ -2,9 +2,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.t
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table.tsx";
 import { useFilters } from "../_components/filter-context.tsx";
 import { calculateGapScore, classifyGapSeverity } from "@/lib/analytics.ts";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { InsightPanel } from "@/components/ui/insight-panel.tsx";
 import { ComplianceFooter } from "@/components/ui/compliance-footer.tsx";
+import { IndiaMap } from "@/components/ui/india-map.tsx";
 
 // Mock data structure representing enrollment data
 interface EnrolmentRecord {
@@ -56,6 +57,7 @@ const mockEnrolmentData: EnrolmentRecord[] = [
 
 export default function EnrolmentGap() {
   const { state, geographyScope, period, timeGranularity } = useFilters();
+  const [hoveredState, setHoveredState] = useState<{ code: string; name: string; gapScore: number } | null>(null);
   
   // Calculate national enrollment rate (benchmark for state-level)
   const nationalEnrolmentRate = useMemo(() => {
@@ -222,26 +224,22 @@ export default function EnrolmentGap() {
           <CardContent>
             {geographyScope === "state" && processedData.type === "state" ? (
               <>
-                <div className="grid grid-cols-6 gap-2">
-                  {processedData.data.slice(0, 18).map((item) => (
-                    <div key={item.code} className="flex flex-col items-center">
-                      <div
-                        className="w-full aspect-square rounded-sm flex items-center justify-center text-xs font-semibold text-white transition-all hover:scale-110 cursor-pointer"
-                        style={{
-                          backgroundColor: item.gapScore > 70 ? "hsl(var(--destructive))" :
-                                          item.gapScore > 50 ? "hsl(var(--chart-5))" :
-                                          "hsl(var(--chart-2))"
-                        }}
-                        title={`${item.name}: ${item.gapScore}`}
-                      >
-                        {item.code}
-                      </div>
-                      <div className="text-xs text-muted-foreground mt-1 text-center">
-                        {item.gapScore}
-                      </div>
+                <IndiaMap
+                  stateData={processedData.data.map(item => ({
+                    code: item.code,
+                    name: item.name,
+                    gapScore: item.gapScore,
+                  }))}
+                  onStateHover={setHoveredState}
+                />
+                {hoveredState && (
+                  <div className="mt-3 p-3 bg-muted/50 rounded-sm border border-border">
+                    <div className="text-sm font-semibold text-foreground">{hoveredState.name}</div>
+                    <div className="text-xs text-muted-foreground mt-1">
+                      Gap Score: <span className="font-semibold text-foreground">{hoveredState.gapScore}</span>
                     </div>
-                  ))}
-                </div>
+                  </div>
+                )}
                 <div className="mt-4 flex items-center justify-between text-xs">
                   <div className="flex items-center gap-2">
                     <div className="w-4 h-4 rounded-sm" style={{ backgroundColor: "hsl(var(--chart-2))" }} />
