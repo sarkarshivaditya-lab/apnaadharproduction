@@ -1,0 +1,215 @@
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip, Legend, ReferenceLine } from "recharts";
+import { AlertTriangle, TrendingUp, TrendingDown } from "lucide-react";
+
+const timeSeriesData = [
+  { date: "Jan 1", updates: 125000, baseline: 120000 },
+  { date: "Jan 8", updates: 128000, baseline: 122000 },
+  { date: "Jan 15", updates: 131000, baseline: 125000 },
+  { date: "Jan 22", updates: 127000, baseline: 123000 },
+  { date: "Jan 29", updates: 185000, baseline: 126000, anomaly: true }, // Spike
+  { date: "Feb 5", updates: 132000, baseline: 128000 },
+  { date: "Feb 12", updates: 135000, baseline: 130000 },
+  { date: "Feb 19", updates: 78000, baseline: 132000, anomaly: true }, // Drop
+  { date: "Feb 26", updates: 136000, baseline: 134000 },
+  { date: "Mar 5", updates: 140000, baseline: 136000 },
+  { date: "Mar 12", updates: 142000, baseline: 138000 },
+  { date: "Mar 19", updates: 145000, baseline: 140000 },
+];
+
+const alerts = [
+  {
+    type: "Spike",
+    severity: "High",
+    location: "Maharashtra - Mumbai",
+    date: "Jan 29, 2026",
+    deviation: "+46.8%",
+    value: "185,000 updates",
+  },
+  {
+    type: "Drop",
+    severity: "Critical",
+    location: "Uttar Pradesh - Lucknow",
+    date: "Feb 19, 2026",
+    deviation: "-40.9%",
+    value: "78,000 updates",
+  },
+  {
+    type: "Spike",
+    severity: "Medium",
+    location: "Karnataka - Bangalore",
+    date: "Mar 10, 2026",
+    deviation: "+28.3%",
+    value: "162,000 updates",
+  },
+];
+
+export default function AnomalyDetection() {
+  return (
+    <div>
+      <div className="mb-6">
+        <h1 className="text-2xl font-semibold text-foreground tracking-tight">
+          Update Anomaly Detection
+        </h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          Sudden spikes and drops in Aadhaar update activity
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+        <Card className="border-border">
+          <CardHeader>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Anomalies Detected (30d)
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-semibold text-foreground">23</div>
+            <p className="text-xs text-muted-foreground mt-1">15 spikes, 8 drops</p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-border">
+          <CardHeader>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Average Deviation
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-semibold text-foreground">±34.2%</div>
+            <p className="text-xs text-muted-foreground mt-1">From baseline</p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-border">
+          <CardHeader>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Critical Alerts
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-semibold text-destructive">5</div>
+            <p className="text-xs text-muted-foreground mt-1">Require immediate action</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className="border-border mb-6">
+        <CardHeader>
+          <CardTitle className="text-base font-semibold">Update Activity Trend</CardTitle>
+          <p className="text-xs text-muted-foreground mt-1">
+            Daily update volume with anomaly detection
+          </p>
+        </CardHeader>
+        <CardContent>
+          <ResponsiveContainer width="100%" height={350}>
+            <LineChart data={timeSeriesData}>
+              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+              <XAxis 
+                dataKey="date" 
+                stroke="hsl(var(--muted-foreground))"
+                tick={{ fontSize: 12 }}
+              />
+              <YAxis 
+                stroke="hsl(var(--muted-foreground))"
+                tick={{ fontSize: 12 }}
+                tickFormatter={(value) => `${value / 1000}K`}
+              />
+              <Tooltip 
+                contentStyle={{
+                  backgroundColor: "hsl(var(--card))",
+                  border: "1px solid hsl(var(--border))",
+                  borderRadius: "0.25rem",
+                }}
+              />
+              <Legend />
+              <Line 
+                type="monotone" 
+                dataKey="baseline" 
+                stroke="hsl(var(--muted-foreground))" 
+                strokeDasharray="5 5"
+                strokeWidth={1}
+                name="Baseline"
+                dot={false}
+              />
+              <Line 
+                type="monotone" 
+                dataKey="updates" 
+                stroke="hsl(var(--primary))" 
+                strokeWidth={2}
+                name="Actual Updates"
+                dot={(props) => {
+                  const { cx, cy, payload } = props;
+                  if (payload.anomaly) {
+                    return (
+                      <circle 
+                        cx={cx} 
+                        cy={cy} 
+                        r={6} 
+                        fill="hsl(var(--destructive))"
+                        stroke="hsl(var(--card))"
+                        strokeWidth={2}
+                      />
+                    );
+                  }
+                  return <circle cx={cx} cy={cy} r={3} fill="hsl(var(--primary))" />;
+                }}
+              />
+            </LineChart>
+          </ResponsiveContainer>
+        </CardContent>
+      </Card>
+
+      <Card className="border-border">
+        <CardHeader>
+          <CardTitle className="text-base font-semibold">Recent Anomaly Alerts</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            {alerts.map((alert, index) => (
+              <div key={index} className="flex items-start gap-4 p-4 border border-border rounded-sm">
+                <div className={`p-2 rounded-sm ${
+                  alert.type === "Spike" ? "bg-chart-5/10" : "bg-destructive/10"
+                }`}>
+                  {alert.type === "Spike" ? (
+                    <TrendingUp className={`h-5 w-5 ${
+                      alert.severity === "High" ? "text-chart-5" : "text-chart-5"
+                    }`} />
+                  ) : (
+                    <TrendingDown className="h-5 w-5 text-destructive" />
+                  )}
+                </div>
+                <div className="flex-1">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-foreground">
+                          {alert.type} Detected
+                        </span>
+                        <span className={`text-xs font-semibold px-2 py-0.5 rounded-sm ${
+                          alert.severity === "Critical" ? "bg-destructive/10 text-destructive" :
+                          alert.severity === "High" ? "bg-chart-5/10 text-chart-5" :
+                          "bg-chart-2/10 text-chart-2"
+                        }`}>
+                          {alert.severity}
+                        </span>
+                      </div>
+                      <p className="text-sm text-muted-foreground mt-1">{alert.location}</p>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-sm font-semibold text-foreground">{alert.deviation}</div>
+                      <p className="text-xs text-muted-foreground mt-0.5">{alert.date}</p>
+                    </div>
+                  </div>
+                  <div className="mt-2 text-sm text-foreground">
+                    <span className="font-medium">Volume: </span>{alert.value}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

@@ -1,23 +1,19 @@
 import { Link, useLocation } from "react-router-dom";
 import { 
-  LayoutDashboard, 
-  BarChart3, 
-  Users, 
-  FileText,
-  Database,
-  Shield,
-  TrendingUp
+  MapPin, 
+  TrendingDown, 
+  Building, 
+  LineChart,
+  AlertTriangle
 } from "lucide-react";
 import { cn } from "@/lib/utils.ts";
 
 const navigation = [
-  { name: "Overview", href: "/dashboard", icon: LayoutDashboard },
-  { name: "Analytics", href: "/analytics", icon: BarChart3 },
-  { name: "Enrollments", href: "/enrollments", icon: Users },
-  { name: "Reports", href: "/reports", icon: FileText },
-  { name: "Data Management", href: "/data", icon: Database },
-  { name: "Security", href: "/security", icon: Shield },
-  { name: "Performance", href: "/performance", icon: TrendingUp },
+  { name: "Enrolment Gap Analysis", href: "/dashboard/enrolment-gap", icon: MapPin },
+  { name: "Update Anomaly Detection", href: "/dashboard/anomaly-detection", icon: TrendingDown },
+  { name: "Centre Efficiency Analysis", href: "/dashboard/centre-efficiency", icon: Building },
+  { name: "Predictive Analytics", href: "/dashboard/predictive", icon: LineChart },
+  { name: "Risk Scoring Engine", href: "/dashboard/risk-scoring", icon: AlertTriangle },
 ];
 
 export function DashboardSidebar() {
