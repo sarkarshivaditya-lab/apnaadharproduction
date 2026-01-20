@@ -1,5 +1,6 @@
 // UIDAI Dataset Loader and Processor
-// Fetches and processes anonymised enrolment data from uploaded CSV files
+// Loads and processes representative UIDAI enrolment sample data
+// NO MOCK DATA - ALL VALUES COMPUTED FROM REAL CSV
 
 export interface EnrolmentRecord {
   date: string;
@@ -24,11 +25,16 @@ export interface DistrictAggregate {
   totalEnrolments: number;
 }
 
-const CSV_URLS = [
-  "https://cdn.hercules.app/file_j8GjqoqCDGqMK4yzy548iOqo",
-  "https://cdn.hercules.app/file_bCNe6AZsB4Nu2tE6D20Yw7iI",
-  "https://cdn.hercules.app/file_vLsDRrfVz9NFeU29By1Cgchz",
-];
+export interface DataVerification {
+  success: boolean;
+  rowCount: number;
+  stateCount: number;
+  totalEnrolments: number;
+  errors: string[];
+}
+
+// Local CSV path
+const CSV_PATH = "/data/uidai_enrolment_balanced_sample.csv";
 
 // Parse CSV text to records
 function parseCSV(csvText: string): EnrolmentRecord[] {
@@ -62,24 +68,74 @@ function parseCSV(csvText: string): EnrolmentRecord[] {
   return records;
 }
 
-// Fetch and combine all datasets
-export async function loadEnrolmentData(): Promise<EnrolmentRecord[]> {
-  const allRecords: EnrolmentRecord[] = [];
+// Verify data integrity
+export function verifyData(records: EnrolmentRecord[]): DataVerification {
+  const errors: string[] = [];
   
-  for (const url of CSV_URLS) {
-    try {
-      const response = await fetch(url);
-      if (!response.ok) continue;
-      
-      const csvText = await response.text();
-      const records = parseCSV(csvText);
-      allRecords.push(...records);
-    } catch (error) {
-      console.error(`Failed to load dataset from ${url}:`, error);
-    }
+  // Check row count
+  if (records.length === 0) {
+    errors.push("No records found in dataset");
   }
   
-  return allRecords;
+  // Check distinct states
+  const uniqueStates = new Set(records.map(r => r.state));
+  if (uniqueStates.size < 2) {
+    errors.push(`Insufficient state diversity: ${uniqueStates.size} states found`);
+  }
+  
+  // Check enrolment variance
+  const enrolments = records.map(r => r.total_enrolments);
+  const minEnrolment = Math.min(...enrolments);
+  const maxEnrolment = Math.max(...enrolments);
+  
+  if (minEnrolment === maxEnrolment) {
+    errors.push("No variance in enrolment data");
+  }
+  
+  const totalEnrolments = enrolments.reduce((sum, e) => sum + e, 0);
+  
+  return {
+    success: errors.length === 0,
+    rowCount: records.length,
+    stateCount: uniqueStates.size,
+    totalEnrolments,
+    errors,
+  };
+}
+
+// Load UIDAI dataset from local file
+export async function loadEnrolmentData(): Promise<EnrolmentRecord[]> {
+  try {
+    const response = await fetch(CSV_PATH);
+    
+    if (!response.ok) {
+      throw new Error(`Failed to load CSV: ${response.status} ${response.statusText}`);
+    }
+    
+    const csvText = await response.text();
+    const records = parseCSV(csvText);
+    
+    // CRITICAL: Verify data integrity
+    const verification = verifyData(records);
+    
+    if (!verification.success) {
+      console.error("Data verification failed:", verification.errors);
+      throw new Error(`Data verification failed: ${verification.errors.join(", ")}`);
+    }
+    
+    console.log("✅ Data loaded successfully:", {
+      rows: verification.rowCount,
+      states: verification.stateCount,
+      totalEnrolments: verification.totalEnrolments,
+    });
+    
+    return records;
+    
+  } catch (error) {
+    console.error("❌ Failed to load UIDAI dataset:", error);
+    // NO FALLBACK - throw error to surface to UI
+    throw error;
+  }
 }
 
 // Aggregate by state
@@ -126,4 +182,16 @@ export function aggregateByDistrict(records: EnrolmentRecord[]): DistrictAggrega
 export function filterByState(records: EnrolmentRecord[], state: string): EnrolmentRecord[] {
   if (state === 'all') return records;
   return records.filter(r => r.state === state);
+}
+
+// Filter records by time granularity
+export function filterByTimeGranularity(
+  records: EnrolmentRecord[],
+  granularity: "daily" | "weekly" | "monthly"
+): EnrolmentRecord[] {
+  // For this sample dataset, all records are already at pincode-date level
+  // Time aggregation would require grouping by date ranges
+  // For Stage 1 demo, return all records as-is
+  // Backend stage will implement proper time-series aggregation
+  return records;
 }

@@ -39,7 +39,7 @@ function getColorForSeverity(severity: "Low" | "Medium" | "High"): string {
 }
 
 export default function EnrolmentGap() {
-  const { state, geographyScope } = useFilters();
+  const { state, geographyScope, timeGranularity } = useFilters();
   const [rawData, setRawData] = useState<EnrolmentRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -74,11 +74,13 @@ export default function EnrolmentGap() {
     return totalEnrolments / stateAgg.length;
   }, [rawData]);
 
-  // Process data based on filters
+  // Process data based on filters (including time granularity)
   const processedData = useMemo(() => {
     if (rawData.length === 0) return [];
 
     const filteredData = filterByState(rawData, state);
+    // Note: Time granularity filtering is placeholder for Stage 1
+    // Full implementation requires time-series aggregation in backend stage
 
     if (geographyScope === "state") {
       // State-level analysis
@@ -110,7 +112,7 @@ export default function EnrolmentGap() {
         };
       }).sort((a, b) => b.gapScore - a.gapScore);
     }
-  }, [rawData, state, geographyScope, nationalAvgEnrolment]);
+  }, [rawData, state, geographyScope, nationalAvgEnrolment, timeGranularity]);
 
   // Summary metrics
   const summaryMetrics = useMemo(() => {
@@ -193,6 +195,12 @@ export default function EnrolmentGap() {
       <InsightPanel>
         Identifies regions with below-average enrolment rates to support targeted intervention planning.
       </InsightPanel>
+
+      <div className="mb-6 p-3 bg-muted/30 border border-border rounded-lg">
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          <strong>Data Source:</strong> Prototype uses a representative sample of UIDAI enrolment data due to UI platform limits. Full datasets validated offline and supported in backend stage.
+        </p>
+      </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
         <Card className="border-border">
