@@ -119,6 +119,7 @@ export default function Predictive() {
                 stroke="hsl(var(--muted-foreground))"
                 tick={{ fontSize: 12 }}
                 tickFormatter={(value) => `${(value / 1000000).toFixed(1)}M`}
+                domain={[4000000, 5500000]}
               />
               <Tooltip 
                 contentStyle={{
@@ -126,41 +127,47 @@ export default function Predictive() {
                   border: "1px solid hsl(var(--border))",
                   borderRadius: "0.25rem",
                 }}
-                formatter={(value: number) => value.toLocaleString()}
+                formatter={(value: number) => value ? value.toLocaleString() : "N/A"}
               />
               <Legend />
               <Area
                 type="monotone"
                 dataKey="upper"
-                stroke="none"
-                fill="hsl(var(--primary))"
-                fillOpacity={0.1}
-                name="Upper Bound"
+                stroke="hsl(var(--chart-2))"
+                strokeWidth={1}
+                strokeOpacity={0.3}
+                fill="hsl(var(--chart-2))"
+                fillOpacity={0.15}
+                name="Confidence Band (Upper)"
               />
               <Area
                 type="monotone"
                 dataKey="lower"
-                stroke="none"
-                fill="hsl(var(--card))"
+                stroke="hsl(var(--chart-2))"
+                strokeWidth={1}
+                strokeOpacity={0.3}
+                fill="hsl(var(--background))"
                 fillOpacity={1}
-                name="Lower Bound"
+                name="Confidence Band (Lower)"
               />
               <Line 
                 type="monotone" 
                 dataKey="actual" 
                 stroke="hsl(var(--primary))" 
-                strokeWidth={2}
+                strokeWidth={2.5}
                 name="Historical Data"
-                dot={{ r: 4 }}
+                dot={{ r: 4, fill: "hsl(var(--primary))", strokeWidth: 0 }}
+                connectNulls={false}
               />
               <Line 
                 type="monotone" 
                 dataKey="predicted" 
                 stroke="hsl(var(--chart-2))" 
-                strokeWidth={2}
+                strokeWidth={2.5}
                 strokeDasharray="5 5"
                 name="Forecast"
-                dot={{ r: 4, fill: "hsl(var(--chart-2))" }}
+                dot={{ r: 4, fill: "hsl(var(--chart-2))", strokeWidth: 0 }}
+                connectNulls={false}
               />
             </ComposedChart>
           </ResponsiveContainer>
