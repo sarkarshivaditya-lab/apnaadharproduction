@@ -1,50 +1,30 @@
 // UIDAI Dataset Loader and Processor
-// Loads and processes representative UIDAI enrolment sample data
-// NO MOCK DATA - ALL VALUES COMPUTED FROM REAL CSV
+// Loads and processes verified UIDAI state-level summary data
+// NO MOCK DATA - ALL VALUES FROM VERIFIED STATE SUMMARY
 
-export interface EnrolmentRecord {
-  date: string;
-  state: string;
-  district: string;
-  pincode: string;
-  age_0_5: number;
-  age_5_17: number;
-  age_18_greater: number;
-  total_enrolments: number;
-}
+import { UIDAI_STATE_SUMMARY, type StateEnrolmentSummary } from "./uidai-state-summary.ts";
 
 export interface StateAggregate {
   state: string;
-  totalEnrolments: number;
-  districts: string[];
-}
-
-export interface DistrictAggregate {
-  state: string;
-  district: string;
   totalEnrolments: number;
 }
 
 export interface DataIntegrityReport {
   passed: boolean;
-  rowCount: number;
-  stateCount: number;
-  districtCount: number;
+  rawStateCount: number;
+  normalizedStateCount: number;
   totalEnrolments: number;
   normalizedStates: number;
-  normalizedDistricts: number;
-  enrolmentRecalculations: number;
+  invalidEntriesRemoved: number;
+  duplicatesConsolidated: number;
   errors: string[];
   warnings: string[];
 }
 
 // UIDAI expected state count range (28 states + 8 UTs = 36 as of 2023)
-// For sample datasets, we expect at least 10 states for meaningful analysis
-const UIDAI_MIN_STATES = 10;
+// For representative samples, we expect at least 20 states for meaningful analysis
+const UIDAI_MIN_STATES = 20;
 const UIDAI_MAX_STATES = 36;
-
-// Local CSV path
-const CSV_PATH = "/data/uidai_enrolment_balanced_sample.csv";
 
 // Canonical state name mappings
 const STATE_NORMALIZATION_MAP: Record<string, string> = {
@@ -67,6 +47,7 @@ const STATE_NORMALIZATION_MAP: Record<string, string> = {
   "mizoram": "Mizoram",
   "nagaland": "Nagaland",
   "odisha": "Odisha",
+  "orissa": "Odisha", // Legacy name
   "punjab": "Punjab",
   "rajasthan": "Rajasthan",
   "sikkim": "Sikkim",
@@ -76,14 +57,25 @@ const STATE_NORMALIZATION_MAP: Record<string, string> = {
   "uttar pradesh": "Uttar Pradesh",
   "uttarakhand": "Uttarakhand",
   "west bengal": "West Bengal",
+  "west  bengal": "West Bengal", // Extra space
+  "west bangal": "West Bengal", // Typo
+  "westbengal": "West Bengal", // No space
   "andaman and nicobar islands": "Andaman and Nicobar Islands",
+  "andaman & nicobar islands": "Andaman and Nicobar Islands",
   "chandigarh": "Chandigarh",
   "dadra and nagar haveli and daman and diu": "Dadra and Nagar Haveli and Daman and Diu",
+  "dadra and nagar haveli": "Dadra and Nagar Haveli and Daman and Diu", // Merged
+  "dadra & nagar haveli": "Dadra and Nagar Haveli and Daman and Diu",
+  "daman and diu": "Dadra and Nagar Haveli and Daman and Diu", // Merged
+  "daman & diu": "Dadra and Nagar Haveli and Daman and Diu",
+  "the dadra and nagar haveli and daman and diu": "Dadra and Nagar Haveli and Daman and Diu",
   "delhi": "Delhi",
   "jammu and kashmir": "Jammu and Kashmir",
+  "jammu & kashmir": "Jammu and Kashmir",
   "ladakh": "Ladakh",
   "lakshadweep": "Lakshadweep",
   "puducherry": "Puducherry",
+  "pondicherry": "Puducherry", // Legacy name
 };
 
 // Normalize state name to canonical form
@@ -92,232 +84,181 @@ function normalizeStateName(state: string): string {
   return STATE_NORMALIZATION_MAP[normalized] || state.trim();
 }
 
-// Normalize district name to canonical form
-function normalizeDistrictName(district: string): string {
-  // Title case and trim whitespace
-  return district
-    .trim()
-    .toLowerCase()
-    .split(' ')
-    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
+// Check if state name is valid (not a data error like "100000")
+function isValidStateName(state: string): boolean {
+  // Filter out numeric-only strings, empty strings, or obvious data errors
+  const trimmed = state.trim();
+  if (trimmed.length === 0) return false;
+  if (/^\d+$/.test(trimmed)) return false; // All digits
+  return true;
 }
 
-// Parse CSV text to records with canonical normalization
-function parseCSV(csvText: string): { records: EnrolmentRecord[]; normalizedStates: number; normalizedDistricts: number; recalculations: number } {
-  const lines = csvText.trim().split('\n');
-  const records: EnrolmentRecord[] = [];
-  let normalizedStateCount = 0;
-  let normalizedDistrictCount = 0;
-  let recalculationCount = 0;
-  
-  // Skip header
-  for (let i = 1; i < lines.length; i++) {
-    const line = lines[i].trim();
-    if (!line) continue;
-    
-    const parts = line.split(',');
-    if (parts.length < 7) continue;
-    
-    // Canonical normalization
-    const rawState = parts[1];
-    const rawDistrict = parts[2];
-    const normalizedState = normalizeStateName(rawState);
-    const normalizedDistrict = normalizeDistrictName(rawDistrict);
-    
-    if (rawState !== normalizedState) normalizedStateCount++;
-    if (rawDistrict !== normalizedDistrict) normalizedDistrictCount++;
-    
-    // Parse age buckets
-    const age_0_5 = parseInt(parts[4]) || 0;
-    const age_5_17 = parseInt(parts[5]) || 0;
-    const age_18_greater = parseInt(parts[6]) || 0;
-    
-    // ENFORCE: Total enrolments MUST be recomputed from age buckets
-    const computedTotal = age_0_5 + age_5_17 + age_18_greater;
-    recalculationCount++;
-    
-    records.push({
-      date: parts[0],
-      state: normalizedState,
-      district: normalizedDistrict,
-      pincode: parts[3],
-      age_0_5,
-      age_5_17,
-      age_18_greater,
-      total_enrolments: computedTotal,
-    });
+// Process state summary with normalization and consolidation
+function processStateSummary(): {
+  states: StateAggregate[];
+  normalizedCount: number;
+  invalidRemoved: number;
+  duplicatesConsolidated: number;
+} {
+  const stateMap = new Map<string, number>();
+  let normalizedCount = 0;
+  let invalidRemoved = 0;
+  let originalCount = UIDAI_STATE_SUMMARY.length;
+
+  for (const entry of UIDAI_STATE_SUMMARY) {
+    // Filter invalid state names
+    if (!isValidStateName(entry.state)) {
+      invalidRemoved++;
+      continue;
+    }
+
+    // Normalize state name
+    const originalName = entry.state;
+    const normalizedState = normalizeStateName(entry.state);
+
+    if (originalName !== normalizedState) {
+      normalizedCount++;
+    }
+
+    // Consolidate duplicates by summing enrolments
+    const existing = stateMap.get(normalizedState) || 0;
+    stateMap.set(normalizedState, existing + entry.total_enrolments);
   }
-  
-  return { records, normalizedStates: normalizedStateCount, normalizedDistricts: normalizedDistrictCount, recalculations: recalculationCount };
+
+  const duplicatesConsolidated = originalCount - invalidRemoved - stateMap.size;
+
+  const states = Array.from(stateMap.entries())
+    .map(([state, totalEnrolments]) => ({
+      state,
+      totalEnrolments,
+    }))
+    .sort((a, b) => b.totalEnrolments - a.totalEnrolments);
+
+  return { states, normalizedCount, invalidRemoved, duplicatesConsolidated };
 }
 
 // Verify data integrity with strict UIDAI range enforcement
-export function verifyDataIntegrity(records: EnrolmentRecord[], normalizedStates: number, normalizedDistricts: number, recalculations: number): DataIntegrityReport {
+export function verifyDataIntegrity(
+  states: StateAggregate[],
+  normalizedCount: number,
+  invalidRemoved: number,
+  duplicatesConsolidated: number
+): DataIntegrityReport {
   const errors: string[] = [];
   const warnings: string[] = [];
-  
-  // Check row count
-  if (records.length === 0) {
-    errors.push("Dataset is empty (0 records)");
+
+  // Check state count
+  if (states.length === 0) {
+    errors.push("Dataset is empty (0 states after processing)");
   }
-  
-  // Check distinct states and districts
-  const uniqueStates = new Set(records.map(r => r.state));
-  const uniqueDistricts = new Set(records.map(r => `${r.state}:${r.district}`));
-  
+
   // CRITICAL: Enforce UIDAI state count range
-  if (uniqueStates.size < UIDAI_MIN_STATES) {
-    errors.push(`State count ${uniqueStates.size} below UIDAI minimum (${UIDAI_MIN_STATES})`);
+  if (states.length < UIDAI_MIN_STATES) {
+    errors.push(
+      `State count ${states.length} below UIDAI minimum (${UIDAI_MIN_STATES})`
+    );
   }
-  
-  if (uniqueStates.size > UIDAI_MAX_STATES) {
-    errors.push(`State count ${uniqueStates.size} exceeds UIDAI maximum (${UIDAI_MAX_STATES})`);
+
+  if (states.length > UIDAI_MAX_STATES) {
+    errors.push(
+      `State count ${states.length} exceeds UIDAI maximum (${UIDAI_MAX_STATES})`
+    );
   }
-  
+
   // Check enrolment variance
-  const enrolments = records.map(r => r.total_enrolments);
+  const enrolments = states.map((s) => s.totalEnrolments);
   const minEnrolment = Math.min(...enrolments);
   const maxEnrolment = Math.max(...enrolments);
-  
+
   if (minEnrolment === maxEnrolment) {
     errors.push("No variance in enrolment data (all values identical)");
   }
-  
-  // Verify age bucket consistency
-  const invalidRecords = records.filter(r => {
-    const recomputed = r.age_0_5 + r.age_5_17 + r.age_18_greater;
-    return recomputed !== r.total_enrolments;
-  });
-  
-  if (invalidRecords.length > 0) {
-    errors.push(`${invalidRecords.length} records have inconsistent age bucket sums`);
-  }
-  
+
   const totalEnrolments = enrolments.reduce((sum, e) => sum + e, 0);
-  
+
   // Add informational warnings
-  if (normalizedStates > 0) {
-    warnings.push(`Normalized ${normalizedStates} state name variations to canonical form`);
+  if (normalizedCount > 0) {
+    warnings.push(
+      `Normalized ${normalizedCount} state name variations to canonical form`
+    );
   }
-  
-  if (normalizedDistricts > 0) {
-    warnings.push(`Normalized ${normalizedDistricts} district name variations to title case`);
+
+  if (invalidRemoved > 0) {
+    warnings.push(
+      `Removed ${invalidRemoved} invalid entries (data errors, non-state values)`
+    );
   }
-  
+
+  if (duplicatesConsolidated > 0) {
+    warnings.push(
+      `Consolidated ${duplicatesConsolidated} duplicate state entries by summing enrolments`
+    );
+  }
+
   return {
     passed: errors.length === 0,
-    rowCount: records.length,
-    stateCount: uniqueStates.size,
-    districtCount: uniqueDistricts.size,
+    rawStateCount: UIDAI_STATE_SUMMARY.length,
+    normalizedStateCount: states.length,
     totalEnrolments,
-    normalizedStates,
-    normalizedDistricts,
-    enrolmentRecalculations: recalculations,
+    normalizedStates: normalizedCount,
+    invalidEntriesRemoved: invalidRemoved,
+    duplicatesConsolidated,
     errors,
     warnings,
   };
 }
 
-// Load UIDAI dataset from local file with strict integrity checks
-export async function loadEnrolmentData(): Promise<{ records: EnrolmentRecord[]; integrityReport: DataIntegrityReport }> {
+// Load UIDAI state summary with strict integrity checks
+export function loadStateData(): {
+  states: StateAggregate[];
+  integrityReport: DataIntegrityReport;
+} {
   try {
-    const response = await fetch(CSV_PATH);
-    
-    if (!response.ok) {
-      throw new Error(`Failed to load CSV: ${response.status} ${response.statusText}`);
-    }
-    
-    const csvText = await response.text();
-    const { records, normalizedStates, normalizedDistricts, recalculations } = parseCSV(csvText);
-    
+    // Process state summary with normalization and consolidation
+    const { states, normalizedCount, invalidRemoved, duplicatesConsolidated } =
+      processStateSummary();
+
     // CRITICAL: Verify data integrity with UIDAI range enforcement
-    const integrityReport = verifyDataIntegrity(records, normalizedStates, normalizedDistricts, recalculations);
-    
+    const integrityReport = verifyDataIntegrity(
+      states,
+      normalizedCount,
+      invalidRemoved,
+      duplicatesConsolidated
+    );
+
     if (!integrityReport.passed) {
       console.error("❌ Data integrity check FAILED:", integrityReport.errors);
-      throw new Error(`Data integrity check failed: ${integrityReport.errors.join(", ")}`);
+      throw new Error(
+        `Data integrity check failed: ${integrityReport.errors.join(", ")}`
+      );
     }
-    
-    console.log("✅ Data loaded and verified:", {
-      rows: integrityReport.rowCount,
-      states: integrityReport.stateCount,
-      districts: integrityReport.districtCount,
+
+    console.log("✅ State data loaded and verified:", {
+      rawStates: integrityReport.rawStateCount,
+      normalizedStates: integrityReport.normalizedStateCount,
       totalEnrolments: integrityReport.totalEnrolments,
-      normalizations: {
-        states: integrityReport.normalizedStates,
-        districts: integrityReport.normalizedDistricts,
-      },
-      recalculations: integrityReport.enrolmentRecalculations,
+      normalizations: integrityReport.normalizedStates,
+      invalidRemoved: integrityReport.invalidEntriesRemoved,
+      duplicatesConsolidated: integrityReport.duplicatesConsolidated,
     });
-    
+
     if (integrityReport.warnings.length > 0) {
       console.warn("⚠️ Integrity warnings:", integrityReport.warnings);
     }
-    
-    return { records, integrityReport };
-    
+
+    return { states, integrityReport };
   } catch (error) {
-    console.error("❌ Failed to load UIDAI dataset:", error);
+    console.error("❌ Failed to load UIDAI state summary:", error);
     // NO FALLBACK - throw error to surface to UI
     throw error;
   }
 }
 
-// Aggregate by state
-export function aggregateByState(records: EnrolmentRecord[]): StateAggregate[] {
-  const stateMap = new Map<string, { totalEnrolments: number; districts: Set<string> }>();
-  
-  for (const record of records) {
-    const existing = stateMap.get(record.state) || { totalEnrolments: 0, districts: new Set<string>() };
-    existing.totalEnrolments += record.total_enrolments;
-    existing.districts.add(record.district);
-    stateMap.set(record.state, existing);
-  }
-  
-  return Array.from(stateMap.entries()).map(([state, data]) => ({
-    state,
-    totalEnrolments: data.totalEnrolments,
-    districts: Array.from(data.districts),
-  })).sort((a, b) => b.totalEnrolments - a.totalEnrolments);
-}
-
-// Aggregate by district
-export function aggregateByDistrict(records: EnrolmentRecord[]): DistrictAggregate[] {
-  const districtMap = new Map<string, number>();
-  const stateMap = new Map<string, string>();
-  
-  for (const record of records) {
-    const key = `${record.state}:${record.district}`;
-    const existing = districtMap.get(key) || 0;
-    districtMap.set(key, existing + record.total_enrolments);
-    stateMap.set(key, record.state);
-  }
-  
-  return Array.from(districtMap.entries()).map(([key, totalEnrolments]) => {
-    const [, district] = key.split(':');
-    return {
-      state: stateMap.get(key) || '',
-      district,
-      totalEnrolments,
-    };
-  }).sort((a, b) => b.totalEnrolments - a.totalEnrolments);
-}
-
-// Filter records by state
-export function filterByState(records: EnrolmentRecord[], state: string): EnrolmentRecord[] {
-  if (state === 'all') return records;
-  return records.filter(r => r.state === state);
-}
-
-// Filter records by time granularity
-export function filterByTimeGranularity(
-  records: EnrolmentRecord[],
-  granularity: "daily" | "weekly" | "monthly"
-): EnrolmentRecord[] {
-  // For this sample dataset, all records are already at pincode-date level
-  // Time aggregation would require grouping by date ranges
-  // For Stage 1 demo, return all records as-is
-  // Backend stage will implement proper time-series aggregation
-  return records;
+// Filter states by name
+export function filterByState(
+  states: StateAggregate[],
+  stateName: string
+): StateAggregate[] {
+  if (stateName === "all") return states;
+  return states.filter((s) => s.state === stateName);
 }

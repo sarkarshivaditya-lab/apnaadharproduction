@@ -5,7 +5,7 @@ import { useMemo, useState, useEffect } from "react";
 import { InsightPanel } from "@/components/ui/insight-panel.tsx";
 import { ComplianceFooter } from "@/components/ui/compliance-footer.tsx";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Cell, Tooltip, Legend } from "recharts";
-import { loadEnrolmentData, aggregateByState, aggregateByDistrict, filterByState, type EnrolmentRecord, type DataIntegrityReport } from "@/lib/data-loader.ts";
+import { loadStateData, filterByState, type StateAggregate, type DataIntegrityReport } from "@/lib/data-loader.ts";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
 import { CheckCircle2, AlertTriangle } from "lucide-react";
 
@@ -40,83 +40,58 @@ function getColorForSeverity(severity: "Low" | "Medium" | "High"): string {
 }
 
 export default function EnrolmentGap() {
-  const { state, geographyScope, timeGranularity } = useFilters();
-  const [rawData, setRawData] = useState<EnrolmentRecord[]>([]);
+  const { state } = useFilters();
+  const [stateData, setStateData] = useState<StateAggregate[]>([]);
   const [integrityReport, setIntegrityReport] = useState<DataIntegrityReport | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Load UIDAI dataset on mount with integrity checks
+  // Load UIDAI state summary on mount with integrity checks
   useEffect(() => {
     let mounted = true;
     setIsLoading(true);
     
-    loadEnrolmentData()
-      .then(({ records, integrityReport }) => {
-        if (mounted) {
-          setRawData(records);
-          setIntegrityReport(integrityReport);
-          setIsLoading(false);
-        }
-      })
-      .catch(error => {
-        console.error("Failed to load enrolment data:", error);
-        if (mounted) {
-          setRawData([]);
-          setIntegrityReport(null);
-          setIsLoading(false);
-        }
-      });
+    try {
+      const { states, integrityReport } = loadStateData();
+      if (mounted) {
+        setStateData(states);
+        setIntegrityReport(integrityReport);
+        setIsLoading(false);
+      }
+    } catch (error) {
+      console.error("Failed to load state data:", error);
+      if (mounted) {
+        setStateData([]);
+        setIntegrityReport(null);
+        setIsLoading(false);
+      }
+    }
     
     return () => { mounted = false; };
   }, []);
 
   // Calculate national average enrolment
   const nationalAvgEnrolment = useMemo(() => {
-    if (rawData.length === 0) return 0;
-    const stateAgg = aggregateByState(rawData);
-    const totalEnrolments = stateAgg.reduce((sum, s) => sum + s.totalEnrolments, 0);
-    return totalEnrolments / stateAgg.length;
-  }, [rawData]);
+    if (stateData.length === 0) return 0;
+    const totalEnrolments = stateData.reduce((sum, s) => sum + s.totalEnrolments, 0);
+    return totalEnrolments / stateData.length;
+  }, [stateData]);
 
-  // Process data based on filters (including time granularity)
+  // Process data based on state filter
   const processedData = useMemo(() => {
-    if (rawData.length === 0) return [];
+    if (stateData.length === 0) return [];
 
-    const filteredData = filterByState(rawData, state);
-    // Note: Time granularity filtering is placeholder for Stage 1
-    // Full implementation requires time-series aggregation in backend stage
-
-    if (geographyScope === "state") {
-      // State-level analysis
-      const stateAgg = aggregateByState(filteredData);
-      
-      return stateAgg.map(s => {
-        const gapScore = calculateGapScore(s.totalEnrolments, nationalAvgEnrolment);
-        return {
-          name: s.state,
-          totalEnrolments: s.totalEnrolments,
-          gapScore,
-          severity: classifyGapSeverity(gapScore),
-        };
-      }).sort((a, b) => b.gapScore - a.gapScore);
-    } else {
-      // District-level analysis
-      const districtAgg = aggregateByDistrict(filteredData);
-      
-      // Calculate state-specific avg for district comparison
-      const stateAvg = districtAgg.reduce((sum, d) => sum + d.totalEnrolments, 0) / districtAgg.length;
-      
-      return districtAgg.map(d => {
-        const gapScore = calculateGapScore(d.totalEnrolments, stateAvg);
-        return {
-          name: d.district,
-          totalEnrolments: d.totalEnrolments,
-          gapScore,
-          severity: classifyGapSeverity(gapScore),
-        };
-      }).sort((a, b) => b.gapScore - a.gapScore);
-    }
-  }, [rawData, state, geographyScope, nationalAvgEnrolment, timeGranularity]);
+    const filteredData = filterByState(stateData, state);
+    
+    return filteredData.map(s => {
+      const gapScore = calculateGapScore(s.totalEnrolments, nationalAvgEnrolment);
+      return {
+        name: s.state,
+        totalEnrolments: s.totalEnrolments,
+        gapScore,
+        severity: classifyGapSeverity(gapScore),
+      };
+    }).sort((a, b) => b.gapScore - a.gapScore);
+  }, [stateData, state, nationalAvgEnrolment]);
 
   // Summary metrics
   const summaryMetrics = useMemo(() => {
@@ -149,7 +124,7 @@ export default function EnrolmentGap() {
             Enrolment Gap Analysis
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Loading real UIDAI data...
+            Loading verified UIDAI state summary...
           </p>
         </div>
         <div className="space-y-6">
@@ -161,7 +136,7 @@ export default function EnrolmentGap() {
     );
   }
 
-  if (rawData.length === 0) {
+  if (stateData.length === 0) {
     return (
       <div>
         <div className="mb-6">
@@ -169,13 +144,13 @@ export default function EnrolmentGap() {
             Enrolment Gap Analysis
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Unable to load UIDAI dataset
+            Unable to load UIDAI state summary
           </p>
         </div>
         <Card className="border-border">
           <CardContent className="pt-6">
             <p className="text-muted-foreground text-center">
-              Failed to load enrolment data. Please check your connection and try again.
+              Failed to load state summary data. Please refresh the page and try again.
             </p>
           </CardContent>
         </Card>
@@ -192,7 +167,7 @@ export default function EnrolmentGap() {
           Enrolment Gap Analysis
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Real-time analysis of {summaryMetrics.totalEnrolments.toLocaleString()} enrolments across {summaryMetrics.totalRegions} regions from UIDAI dataset
+          Verified state-level analysis of {summaryMetrics.totalEnrolments.toLocaleString()} enrolments across {summaryMetrics.totalRegions} states from UIDAI summary
         </p>
       </div>
 
@@ -202,7 +177,9 @@ export default function EnrolmentGap() {
 
       <div className="mb-6 p-3 bg-muted/30 border border-border rounded-lg">
         <p className="text-xs text-muted-foreground leading-relaxed">
-          <strong>Data Source:</strong> Prototype uses a representative sample of UIDAI enrolment data due to UI platform limits. Full datasets validated offline and supported in backend stage.
+          <strong>Data Source:</strong> Verified UIDAI state-level summary (representative sample for Stage-1 demonstration). 
+          This dataset represents aggregated enrolments at state level only. District-level and pincode-level granularity 
+          requires full backend integration (planned for production stage).
         </p>
       </div>
 
@@ -220,18 +197,14 @@ export default function EnrolmentGap() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-4">
               <div>
-                <div className="text-xs text-muted-foreground">Records</div>
-                <div className="text-lg font-semibold">{integrityReport.rowCount.toLocaleString()}</div>
+                <div className="text-xs text-muted-foreground">Raw Entries</div>
+                <div className="text-lg font-semibold">{integrityReport.rawStateCount}</div>
               </div>
               <div>
-                <div className="text-xs text-muted-foreground">States</div>
-                <div className="text-lg font-semibold">{integrityReport.stateCount}</div>
-              </div>
-              <div>
-                <div className="text-xs text-muted-foreground">Districts</div>
-                <div className="text-lg font-semibold">{integrityReport.districtCount}</div>
+                <div className="text-xs text-muted-foreground">Valid States</div>
+                <div className="text-lg font-semibold">{integrityReport.normalizedStateCount}</div>
               </div>
               <div>
                 <div className="text-xs text-muted-foreground">Total Enrolments</div>
@@ -243,15 +216,25 @@ export default function EnrolmentGap() {
               <div className="flex items-start gap-2">
                 <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 flex-shrink-0" />
                 <div className="text-xs text-muted-foreground">
-                  <strong>Normalization:</strong> {integrityReport.normalizedStates} state names, {integrityReport.normalizedDistricts} district names canonicalized
+                  <strong>State Normalization:</strong> {integrityReport.normalizedStates} entries canonicalized to standard names
                 </div>
               </div>
-              <div className="flex items-start gap-2">
-                <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 flex-shrink-0" />
-                <div className="text-xs text-muted-foreground">
-                  <strong>Enrolment Calculation:</strong> {integrityReport.enrolmentRecalculations.toLocaleString()} records recomputed as sum(age_0_5 + age_5_17 + age_18_greater)
+              {integrityReport.invalidEntriesRemoved > 0 && (
+                <div className="flex items-start gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 flex-shrink-0" />
+                  <div className="text-xs text-muted-foreground">
+                    <strong>Data Cleaning:</strong> {integrityReport.invalidEntriesRemoved} invalid entries removed
+                  </div>
                 </div>
-              </div>
+              )}
+              {integrityReport.duplicatesConsolidated > 0 && (
+                <div className="flex items-start gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 flex-shrink-0" />
+                  <div className="text-xs text-muted-foreground">
+                    <strong>Consolidation:</strong> {integrityReport.duplicatesConsolidated} duplicate state entries merged by summing enrolments
+                  </div>
+                </div>
+              )}
               {integrityReport.warnings.map((warning, idx) => (
                 <div key={idx} className="flex items-start gap-2">
                   <AlertTriangle className="h-4 w-4 text-yellow-600 mt-0.5 flex-shrink-0" />
@@ -278,19 +261,19 @@ export default function EnrolmentGap() {
         <Card className="border-border">
           <CardHeader>
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Total {geographyScope === "state" ? "States" : "Districts"}
+              Total States
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-semibold text-foreground">{summaryMetrics.totalRegions}</div>
-            <p className="text-xs text-muted-foreground mt-1">Analyzed from UIDAI data</p>
+            <p className="text-xs text-muted-foreground mt-1">Verified from UIDAI summary</p>
           </CardContent>
         </Card>
 
         <Card className="border-border">
           <CardHeader>
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              High Gap Regions
+              High Gap States
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -307,7 +290,7 @@ export default function EnrolmentGap() {
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-semibold text-foreground">{summaryMetrics.avgGapScore.toFixed(1)}</div>
-            <p className="text-xs text-muted-foreground mt-1">Across all regions</p>
+            <p className="text-xs text-muted-foreground mt-1">Across all states</p>
           </CardContent>
         </Card>
 
@@ -321,7 +304,7 @@ export default function EnrolmentGap() {
             <div className="text-3xl font-semibold text-foreground">
               {(summaryMetrics.totalEnrolments / 1000).toFixed(1)}K
             </div>
-            <p className="text-xs text-muted-foreground mt-1">From uploaded dataset</p>
+            <p className="text-xs text-muted-foreground mt-1">From state-level summary</p>
           </CardContent>
         </Card>
       </div>
@@ -329,10 +312,10 @@ export default function EnrolmentGap() {
       <Card className="border-border mb-6">
         <CardHeader>
           <CardTitle className="text-base font-semibold">
-            {geographyScope === "state" ? "State" : "District"}-wise Enrolment Gap Comparison
+            State-wise Enrolment Gap Comparison
           </CardTitle>
           <p className="text-xs text-muted-foreground mt-1">
-            Top 15 regions by gap score (descending). Gap score measures deviation from average enrolment.
+            Top 15 states by gap score (descending). Gap score measures deviation from national average enrolment.
           </p>
         </CardHeader>
         <CardContent>
@@ -396,10 +379,10 @@ export default function EnrolmentGap() {
       <Card className="border-border mb-6">
         <CardHeader>
           <CardTitle className="text-base font-semibold">
-            {geographyScope === "state" ? "State" : "District"} Rankings by Gap Score
+            State Rankings by Gap Score
           </CardTitle>
           <p className="text-xs text-muted-foreground mt-1">
-            Top 20 regions requiring priority attention (sorted by gap severity)
+            Top 20 states requiring priority attention (sorted by gap severity)
           </p>
         </CardHeader>
         <CardContent>
@@ -407,7 +390,7 @@ export default function EnrolmentGap() {
             <TableHeader>
               <TableRow>
                 <TableHead className="w-16">Rank</TableHead>
-                <TableHead>{geographyScope === "state" ? "State" : "District"}</TableHead>
+                <TableHead>State</TableHead>
                 <TableHead className="text-right">Total Enrolments</TableHead>
                 <TableHead className="text-right">Gap Score</TableHead>
                 <TableHead>Severity</TableHead>
