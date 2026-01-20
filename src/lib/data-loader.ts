@@ -25,21 +25,91 @@ export interface DistrictAggregate {
   totalEnrolments: number;
 }
 
-export interface DataVerification {
-  success: boolean;
+export interface DataIntegrityReport {
+  passed: boolean;
   rowCount: number;
   stateCount: number;
+  districtCount: number;
   totalEnrolments: number;
+  normalizedStates: number;
+  normalizedDistricts: number;
+  enrolmentRecalculations: number;
   errors: string[];
+  warnings: string[];
 }
+
+// UIDAI expected state count range (28 states + 8 UTs = 36 as of 2023)
+// For sample datasets, we expect at least 10 states for meaningful analysis
+const UIDAI_MIN_STATES = 10;
+const UIDAI_MAX_STATES = 36;
 
 // Local CSV path
 const CSV_PATH = "/data/uidai_enrolment_balanced_sample.csv";
 
-// Parse CSV text to records
-function parseCSV(csvText: string): EnrolmentRecord[] {
+// Canonical state name mappings
+const STATE_NORMALIZATION_MAP: Record<string, string> = {
+  "andhra pradesh": "Andhra Pradesh",
+  "arunachal pradesh": "Arunachal Pradesh",
+  "assam": "Assam",
+  "bihar": "Bihar",
+  "chhattisgarh": "Chhattisgarh",
+  "goa": "Goa",
+  "gujarat": "Gujarat",
+  "haryana": "Haryana",
+  "himachal pradesh": "Himachal Pradesh",
+  "jharkhand": "Jharkhand",
+  "karnataka": "Karnataka",
+  "kerala": "Kerala",
+  "madhya pradesh": "Madhya Pradesh",
+  "maharashtra": "Maharashtra",
+  "manipur": "Manipur",
+  "meghalaya": "Meghalaya",
+  "mizoram": "Mizoram",
+  "nagaland": "Nagaland",
+  "odisha": "Odisha",
+  "punjab": "Punjab",
+  "rajasthan": "Rajasthan",
+  "sikkim": "Sikkim",
+  "tamil nadu": "Tamil Nadu",
+  "telangana": "Telangana",
+  "tripura": "Tripura",
+  "uttar pradesh": "Uttar Pradesh",
+  "uttarakhand": "Uttarakhand",
+  "west bengal": "West Bengal",
+  "andaman and nicobar islands": "Andaman and Nicobar Islands",
+  "chandigarh": "Chandigarh",
+  "dadra and nagar haveli and daman and diu": "Dadra and Nagar Haveli and Daman and Diu",
+  "delhi": "Delhi",
+  "jammu and kashmir": "Jammu and Kashmir",
+  "ladakh": "Ladakh",
+  "lakshadweep": "Lakshadweep",
+  "puducherry": "Puducherry",
+};
+
+// Normalize state name to canonical form
+function normalizeStateName(state: string): string {
+  const normalized = state.trim().toLowerCase();
+  return STATE_NORMALIZATION_MAP[normalized] || state.trim();
+}
+
+// Normalize district name to canonical form
+function normalizeDistrictName(district: string): string {
+  // Title case and trim whitespace
+  return district
+    .trim()
+    .toLowerCase()
+    .split(' ')
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
+// Parse CSV text to records with canonical normalization
+function parseCSV(csvText: string): { records: EnrolmentRecord[]; normalizedStates: number; normalizedDistricts: number; recalculations: number } {
   const lines = csvText.trim().split('\n');
   const records: EnrolmentRecord[] = [];
+  let normalizedStateCount = 0;
+  let normalizedDistrictCount = 0;
+  let recalculationCount = 0;
   
   // Skip header
   for (let i = 1; i < lines.length; i++) {
@@ -49,38 +119,60 @@ function parseCSV(csvText: string): EnrolmentRecord[] {
     const parts = line.split(',');
     if (parts.length < 7) continue;
     
+    // Canonical normalization
+    const rawState = parts[1];
+    const rawDistrict = parts[2];
+    const normalizedState = normalizeStateName(rawState);
+    const normalizedDistrict = normalizeDistrictName(rawDistrict);
+    
+    if (rawState !== normalizedState) normalizedStateCount++;
+    if (rawDistrict !== normalizedDistrict) normalizedDistrictCount++;
+    
+    // Parse age buckets
     const age_0_5 = parseInt(parts[4]) || 0;
     const age_5_17 = parseInt(parts[5]) || 0;
     const age_18_greater = parseInt(parts[6]) || 0;
     
+    // ENFORCE: Total enrolments MUST be recomputed from age buckets
+    const computedTotal = age_0_5 + age_5_17 + age_18_greater;
+    recalculationCount++;
+    
     records.push({
       date: parts[0],
-      state: parts[1],
-      district: parts[2],
+      state: normalizedState,
+      district: normalizedDistrict,
       pincode: parts[3],
       age_0_5,
       age_5_17,
       age_18_greater,
-      total_enrolments: age_0_5 + age_5_17 + age_18_greater,
+      total_enrolments: computedTotal,
     });
   }
   
-  return records;
+  return { records, normalizedStates: normalizedStateCount, normalizedDistricts: normalizedDistrictCount, recalculations: recalculationCount };
 }
 
-// Verify data integrity
-export function verifyData(records: EnrolmentRecord[]): DataVerification {
+// Verify data integrity with strict UIDAI range enforcement
+export function verifyDataIntegrity(records: EnrolmentRecord[], normalizedStates: number, normalizedDistricts: number, recalculations: number): DataIntegrityReport {
   const errors: string[] = [];
+  const warnings: string[] = [];
   
   // Check row count
   if (records.length === 0) {
-    errors.push("No records found in dataset");
+    errors.push("Dataset is empty (0 records)");
   }
   
-  // Check distinct states
+  // Check distinct states and districts
   const uniqueStates = new Set(records.map(r => r.state));
-  if (uniqueStates.size < 2) {
-    errors.push(`Insufficient state diversity: ${uniqueStates.size} states found`);
+  const uniqueDistricts = new Set(records.map(r => `${r.state}:${r.district}`));
+  
+  // CRITICAL: Enforce UIDAI state count range
+  if (uniqueStates.size < UIDAI_MIN_STATES) {
+    errors.push(`State count ${uniqueStates.size} below UIDAI minimum (${UIDAI_MIN_STATES})`);
+  }
+  
+  if (uniqueStates.size > UIDAI_MAX_STATES) {
+    errors.push(`State count ${uniqueStates.size} exceeds UIDAI maximum (${UIDAI_MAX_STATES})`);
   }
   
   // Check enrolment variance
@@ -89,22 +181,46 @@ export function verifyData(records: EnrolmentRecord[]): DataVerification {
   const maxEnrolment = Math.max(...enrolments);
   
   if (minEnrolment === maxEnrolment) {
-    errors.push("No variance in enrolment data");
+    errors.push("No variance in enrolment data (all values identical)");
+  }
+  
+  // Verify age bucket consistency
+  const invalidRecords = records.filter(r => {
+    const recomputed = r.age_0_5 + r.age_5_17 + r.age_18_greater;
+    return recomputed !== r.total_enrolments;
+  });
+  
+  if (invalidRecords.length > 0) {
+    errors.push(`${invalidRecords.length} records have inconsistent age bucket sums`);
   }
   
   const totalEnrolments = enrolments.reduce((sum, e) => sum + e, 0);
   
+  // Add informational warnings
+  if (normalizedStates > 0) {
+    warnings.push(`Normalized ${normalizedStates} state name variations to canonical form`);
+  }
+  
+  if (normalizedDistricts > 0) {
+    warnings.push(`Normalized ${normalizedDistricts} district name variations to title case`);
+  }
+  
   return {
-    success: errors.length === 0,
+    passed: errors.length === 0,
     rowCount: records.length,
     stateCount: uniqueStates.size,
+    districtCount: uniqueDistricts.size,
     totalEnrolments,
+    normalizedStates,
+    normalizedDistricts,
+    enrolmentRecalculations: recalculations,
     errors,
+    warnings,
   };
 }
 
-// Load UIDAI dataset from local file
-export async function loadEnrolmentData(): Promise<EnrolmentRecord[]> {
+// Load UIDAI dataset from local file with strict integrity checks
+export async function loadEnrolmentData(): Promise<{ records: EnrolmentRecord[]; integrityReport: DataIntegrityReport }> {
   try {
     const response = await fetch(CSV_PATH);
     
@@ -113,23 +229,33 @@ export async function loadEnrolmentData(): Promise<EnrolmentRecord[]> {
     }
     
     const csvText = await response.text();
-    const records = parseCSV(csvText);
+    const { records, normalizedStates, normalizedDistricts, recalculations } = parseCSV(csvText);
     
-    // CRITICAL: Verify data integrity
-    const verification = verifyData(records);
+    // CRITICAL: Verify data integrity with UIDAI range enforcement
+    const integrityReport = verifyDataIntegrity(records, normalizedStates, normalizedDistricts, recalculations);
     
-    if (!verification.success) {
-      console.error("Data verification failed:", verification.errors);
-      throw new Error(`Data verification failed: ${verification.errors.join(", ")}`);
+    if (!integrityReport.passed) {
+      console.error("❌ Data integrity check FAILED:", integrityReport.errors);
+      throw new Error(`Data integrity check failed: ${integrityReport.errors.join(", ")}`);
     }
     
-    console.log("✅ Data loaded successfully:", {
-      rows: verification.rowCount,
-      states: verification.stateCount,
-      totalEnrolments: verification.totalEnrolments,
+    console.log("✅ Data loaded and verified:", {
+      rows: integrityReport.rowCount,
+      states: integrityReport.stateCount,
+      districts: integrityReport.districtCount,
+      totalEnrolments: integrityReport.totalEnrolments,
+      normalizations: {
+        states: integrityReport.normalizedStates,
+        districts: integrityReport.normalizedDistricts,
+      },
+      recalculations: integrityReport.enrolmentRecalculations,
     });
     
-    return records;
+    if (integrityReport.warnings.length > 0) {
+      console.warn("⚠️ Integrity warnings:", integrityReport.warnings);
+    }
+    
+    return { records, integrityReport };
     
   } catch (error) {
     console.error("❌ Failed to load UIDAI dataset:", error);

@@ -5,8 +5,9 @@ import { useMemo, useState, useEffect } from "react";
 import { InsightPanel } from "@/components/ui/insight-panel.tsx";
 import { ComplianceFooter } from "@/components/ui/compliance-footer.tsx";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Cell, Tooltip, Legend } from "recharts";
-import { loadEnrolmentData, aggregateByState, aggregateByDistrict, filterByState, type EnrolmentRecord, type StateAggregate, type DistrictAggregate } from "@/lib/data-loader.ts";
+import { loadEnrolmentData, aggregateByState, aggregateByDistrict, filterByState, type EnrolmentRecord, type DataIntegrityReport } from "@/lib/data-loader.ts";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
+import { CheckCircle2, AlertTriangle } from "lucide-react";
 
 interface GapAnalysis {
   name: string;
@@ -41,17 +42,19 @@ function getColorForSeverity(severity: "Low" | "Medium" | "High"): string {
 export default function EnrolmentGap() {
   const { state, geographyScope, timeGranularity } = useFilters();
   const [rawData, setRawData] = useState<EnrolmentRecord[]>([]);
+  const [integrityReport, setIntegrityReport] = useState<DataIntegrityReport | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Load UIDAI dataset on mount
+  // Load UIDAI dataset on mount with integrity checks
   useEffect(() => {
     let mounted = true;
     setIsLoading(true);
     
     loadEnrolmentData()
-      .then(data => {
+      .then(({ records, integrityReport }) => {
         if (mounted) {
-          setRawData(data);
+          setRawData(records);
+          setIntegrityReport(integrityReport);
           setIsLoading(false);
         }
       })
@@ -59,6 +62,7 @@ export default function EnrolmentGap() {
         console.error("Failed to load enrolment data:", error);
         if (mounted) {
           setRawData([]);
+          setIntegrityReport(null);
           setIsLoading(false);
         }
       });
@@ -202,7 +206,75 @@ export default function EnrolmentGap() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
+      {/* Data Integrity Summary Card */}
+      {integrityReport && (
+        <Card className={`mb-6 border-2 ${integrityReport.passed ? "border-green-500/30 bg-green-500/5" : "border-destructive/30 bg-destructive/5"}`}>
+          <CardHeader>
+            <CardTitle className="text-base font-semibold flex items-center gap-2">
+              {integrityReport.passed ? (
+                <CheckCircle2 className="h-5 w-5 text-green-600" />
+              ) : (
+                <AlertTriangle className="h-5 w-5 text-destructive" />
+              )}
+              Data Integrity Summary
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+              <div>
+                <div className="text-xs text-muted-foreground">Records</div>
+                <div className="text-lg font-semibold">{integrityReport.rowCount.toLocaleString()}</div>
+              </div>
+              <div>
+                <div className="text-xs text-muted-foreground">States</div>
+                <div className="text-lg font-semibold">{integrityReport.stateCount}</div>
+              </div>
+              <div>
+                <div className="text-xs text-muted-foreground">Districts</div>
+                <div className="text-lg font-semibold">{integrityReport.districtCount}</div>
+              </div>
+              <div>
+                <div className="text-xs text-muted-foreground">Total Enrolments</div>
+                <div className="text-lg font-semibold">{(integrityReport.totalEnrolments / 1000).toFixed(1)}K</div>
+              </div>
+            </div>
+            
+            <div className="space-y-2 pt-3 border-t border-border">
+              <div className="flex items-start gap-2">
+                <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 flex-shrink-0" />
+                <div className="text-xs text-muted-foreground">
+                  <strong>Normalization:</strong> {integrityReport.normalizedStates} state names, {integrityReport.normalizedDistricts} district names canonicalized
+                </div>
+              </div>
+              <div className="flex items-start gap-2">
+                <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 flex-shrink-0" />
+                <div className="text-xs text-muted-foreground">
+                  <strong>Enrolment Calculation:</strong> {integrityReport.enrolmentRecalculations.toLocaleString()} records recomputed as sum(age_0_5 + age_5_17 + age_18_greater)
+                </div>
+              </div>
+              {integrityReport.warnings.map((warning, idx) => (
+                <div key={idx} className="flex items-start gap-2">
+                  <AlertTriangle className="h-4 w-4 text-yellow-600 mt-0.5 flex-shrink-0" />
+                  <div className="text-xs text-muted-foreground">{warning}</div>
+                </div>
+              ))}
+              {integrityReport.errors.length > 0 && (
+                <div className="mt-2 p-2 bg-destructive/10 rounded border border-destructive/20">
+                  <div className="text-xs font-semibold text-destructive mb-1">Critical Errors:</div>
+                  {integrityReport.errors.map((error, idx) => (
+                    <div key={idx} className="text-xs text-destructive">• {error}</div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Only display analytics if integrity checks pass */}
+      {integrityReport && integrityReport.passed ? (
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
         <Card className="border-border">
           <CardHeader>
             <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -367,6 +439,22 @@ export default function EnrolmentGap() {
           </Table>
         </CardContent>
       </Card>
+        </>
+      ) : (
+        <Card className="border-border border-destructive/30 bg-destructive/5">
+          <CardContent className="pt-6">
+            <div className="flex flex-col items-center justify-center py-12 text-center">
+              <AlertTriangle className="h-12 w-12 text-destructive mb-4" />
+              <h3 className="text-lg font-semibold text-foreground mb-2">
+                Data Integrity Check Failed
+              </h3>
+              <p className="text-sm text-muted-foreground max-w-md">
+                Analytics cannot be displayed until all data integrity checks pass. Please review the errors in the Data Integrity Summary above.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <ComplianceFooter />
     </div>
