@@ -1,11 +1,44 @@
 import { Button } from "@/components/ui/button.tsx";
 import { Card, CardContent } from "@/components/ui/card.tsx";
-import { ArrowRight, Target, Activity, BarChart3, TrendingUp, AlertTriangle, Shield, Database, Zap } from "lucide-react";
+import { ArrowRight, Target, Activity, BarChart3, TrendingUp, AlertTriangle, Shield, Database, Zap, LogIn } from "lucide-react";
 import { Link } from "react-router-dom";
+import { Authenticated, Unauthenticated, AuthLoading } from "convex/react";
+import { SignInButton } from "@/components/ui/signin.tsx";
+import { useAuth } from "@/hooks/use-auth.ts";
+import { Skeleton } from "@/components/ui/skeleton.tsx";
 
 export default function Index() {
+  const { user } = useAuth();
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-background to-muted/20">
+      {/* Header */}
+      <header className="border-b border-border bg-card/50 backdrop-blur-sm sticky top-0 z-50">
+        <div className="container mx-auto px-6 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Shield className="h-6 w-6 text-primary" />
+            <span className="font-semibold">Aadhaar Insight Platform</span>
+          </div>
+          <div className="flex items-center gap-4">
+            <AuthLoading>
+              <Skeleton className="h-9 w-24" />
+            </AuthLoading>
+            <Authenticated>
+              <span className="text-sm text-muted-foreground">{user?.profile.name}</span>
+              <Link to="/dashboard">
+                <Button size="sm" className="gap-2">
+                  Go to Dashboard
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </Link>
+            </Authenticated>
+            <Unauthenticated>
+              <SignInButton />
+            </Unauthenticated>
+          </div>
+        </div>
+      </header>
+
       {/* Hero Section */}
       <div className="container mx-auto px-6 py-20">
         <div className="max-w-4xl mx-auto text-center space-y-6 mb-16">
@@ -20,12 +53,23 @@ export default function Index() {
             Unified intelligence layer transforming large-scale datasets into actionable intelligence for proactive decision-making
           </p>
           <div className="flex items-center justify-center gap-4 pt-4">
-            <Link to="/dashboard">
-              <Button size="lg" className="gap-2">
-                Access Dashboard
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            </Link>
+            <AuthLoading>
+              <Skeleton className="h-11 w-40" />
+            </AuthLoading>
+            <Authenticated>
+              <Link to="/dashboard">
+                <Button size="lg" className="gap-2">
+                  Access Dashboard
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </Link>
+            </Authenticated>
+            <Unauthenticated>
+              <SignInButton size="lg" className="gap-2">
+                <LogIn className="h-4 w-4" />
+                Sign In to Access
+              </SignInButton>
+            </Unauthenticated>
           </div>
         </div>
 
