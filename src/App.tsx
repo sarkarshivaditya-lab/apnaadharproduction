@@ -8,6 +8,7 @@ import AnomalyDetection from "./pages/dashboard/AnomalyDetection.tsx";
 import CentreEfficiency from "./pages/dashboard/CentreEfficiency.tsx";
 import Predictive from "./pages/dashboard/Predictive.tsx";
 import RiskScoring from "./pages/dashboard/RiskScoring.tsx";
+import Reports from "./pages/dashboard/Reports.tsx";
 import AdminPanel from "./pages/dashboard/AdminPanel.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
@@ -25,6 +26,7 @@ export default function App() {
             <Route path="centre-efficiency" element={<CentreEfficiency />} />
             <Route path="predictive" element={<Predictive />} />
             <Route path="risk-scoring" element={<RiskScoring />} />
+            <Route path="reports" element={<Reports />} />
             <Route path="admin" element={<AdminPanel />} />
           </Route>
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

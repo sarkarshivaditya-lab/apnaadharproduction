@@ -1,13 +1,16 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table.tsx";
+import { Button } from "@/components/ui/button.tsx";
 import { useFilters } from "../_components/filter-context.tsx";
 import { useMemo, useState, useEffect } from "react";
 import { InsightPanel } from "@/components/ui/insight-panel.tsx";
 import { ComplianceFooter } from "@/components/ui/compliance-footer.tsx";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Cell, Tooltip, Legend } from "recharts";
 import { loadStateData, filterByState, type StateAggregate, type DataIntegrityReport } from "@/lib/data-loader.ts";
+import { exportToCSV, exportToPDF, type StateGapData, type ReportMetadata } from "@/lib/export-utils.ts";
 import { Skeleton } from "@/components/ui/skeleton.tsx";
-import { CheckCircle2, AlertTriangle } from "lucide-react";
+import { CheckCircle2, AlertTriangle, Download, FileText, FileSpreadsheet } from "lucide-react";
+import { toast } from "sonner";
 
 interface GapAnalysis {
   name: string;

@@ -9,7 +9,8 @@ import {
   ShieldCheck,
   UserCog,
   Eye,
-  LogOut
+  LogOut,
+  FileText
 } from "lucide-react";
 import { cn } from "@/lib/utils.ts";
 import { useUserRole } from "@/hooks/use-user-role.ts";
@@ -25,6 +26,10 @@ const analyticsNavigation = [
   { name: "Centre Efficiency Analysis", href: "/dashboard/centre-efficiency", icon: Building },
   { name: "Predictive Analytics", href: "/dashboard/predictive", icon: LineChart },
   { name: "Risk Scoring Engine", href: "/dashboard/risk-scoring", icon: AlertTriangle },
+];
+
+const reportsNavigation = [
+  { name: "Reports & Exports", href: "/dashboard/reports", icon: FileText },
 ];
 
 const adminNavigation = [
@@ -67,6 +72,36 @@ export function DashboardSidebar() {
         </div>
         <div className="space-y-1">
           {analyticsNavigation.map((item) => {
+            const Icon = item.icon;
+            const isActive = location.pathname === item.href;
+            
+            return (
+              <Link
+                key={item.name}
+                to={item.href}
+                className={cn(
+                  "flex items-center gap-3 px-3 py-2 rounded-sm text-sm font-medium transition-colors",
+                  isActive
+                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                    : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground"
+                )}
+              >
+                <Icon className="h-4 w-4" />
+                {item.name}
+              </Link>
+            );
+          })}
+        </div>
+
+        {/* Reports Section */}
+        <Separator className="my-4" />
+        <div className="mb-2 px-3">
+          <span className="text-xs font-semibold text-sidebar-foreground/50 uppercase tracking-wider">
+            Reports
+          </span>
+        </div>
+        <div className="space-y-1">
+          {reportsNavigation.map((item) => {
             const Icon = item.icon;
             const isActive = location.pathname === item.href;
             
