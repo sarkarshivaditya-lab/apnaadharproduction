@@ -119,6 +119,45 @@ export default function EnrolmentGap() {
     };
   }, [processedData]);
 
+  // Export data preparation
+  const exportData = useMemo((): StateGapData[] => {
+    return processedData.map((item, index) => ({
+      rank: index + 1,
+      state: item.name,
+      totalEnrolments: item.totalEnrolments,
+      gapScore: item.gapScore,
+      severity: item.severity,
+    }));
+  }, [processedData]);
+
+  const handleExportCSV = () => {
+    if (exportData.length === 0) {
+      toast.error("No data available for export");
+      return;
+    }
+    const timestamp = new Date().toISOString().split("T")[0];
+    exportToCSV(exportData, `enrolment-gap-analysis-${timestamp}`);
+    toast.success("CSV file downloaded");
+  };
+
+  const handleExportPDF = () => {
+    if (exportData.length === 0) {
+      toast.error("No data available for export");
+      return;
+    }
+    const metadata: ReportMetadata = {
+      title: "Enrolment Gap Analysis Report",
+      generatedAt: new Date().toLocaleString("en-IN", { dateStyle: "full", timeStyle: "short" }),
+      totalStates: summaryMetrics.totalRegions,
+      totalEnrolments: summaryMetrics.totalEnrolments,
+      highGapCount: summaryMetrics.highGapCount,
+      avgGapScore: summaryMetrics.avgGapScore,
+    };
+    const timestamp = new Date().toISOString().split("T")[0];
+    exportToPDF(exportData, metadata, `enrolment-gap-analysis-${timestamp}`);
+    toast.success("PDF report downloaded");
+  };
+
   if (isLoading) {
     return (
       <div>
@@ -165,13 +204,25 @@ export default function EnrolmentGap() {
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-foreground tracking-tight">
-          Enrolment Gap Analysis
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Verified state-level analysis of {summaryMetrics.totalEnrolments.toLocaleString()} enrolments across {summaryMetrics.totalRegions} states from UIDAI summary
-        </p>
+      <div className="mb-6 flex items-start justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold text-foreground tracking-tight">
+            Enrolment Gap Analysis
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Verified state-level analysis of {summaryMetrics.totalEnrolments.toLocaleString()} enrolments across {summaryMetrics.totalRegions} states from UIDAI summary
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={handleExportCSV} className="gap-2">
+            <FileSpreadsheet className="h-4 w-4" />
+            CSV
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleExportPDF} className="gap-2">
+            <FileText className="h-4 w-4" />
+            PDF
+          </Button>
+        </div>
       </div>
 
       <InsightPanel>
